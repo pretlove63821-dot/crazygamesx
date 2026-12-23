@@ -3,7 +3,7 @@
   --color-night: #000; --color-deep: #000; --color-panel: #181818; --color-line: #363636;
   --color-ink: #fff; --color-soft: #ababab; --color-mint: #3ee08a; --color-coral: #ff7364;
   /* One colour per section, always with black text on top. Azure is the exception: it takes white. */
-  --color-lemon: #ffd60a; --color-fire: #ff6a2b; --color-rose: #ff86ab; --color-cash: #25d366; --color-azure: #0062d6;
+  --color-lemon: #ffd60a; --color-fire: #ff6a2b; --color-rose: #ff86ab; --color-cash: #25d366; --color-sky: #4cc9ff; --color-azure: #0062d6;
   --font-display: var(--font-kanit), system-ui; --font-sans: var(--font-figtree), system-ui, sans-serif;
 }
 html { color-scheme: dark; scroll-behavior: smooth; scroll-padding-top: 4.5rem; }

@@ -2,7 +2,7 @@
 import { motion, useScroll, useTransform } from "framer-motion";
 import { Handshake, Megaphone, Play, Wallet } from "lucide-react";
 import { useMemo, useRef, useState, type ReactNode } from "react";
-import { RETURN, RETURN_ALL, adsPerPlay, earns, full, k, pct, usd, type Row } from "@/lib/metrics";
+import { RETURN, RETURN_ALL, adsPerPlay, earns, full, k, launches, pct, sinceLaunch, usd, type Age, type Row } from "@/lib/metrics";
 import type { Live } from "@/lib/types";
 import { Bars, Block, Count, Cover, RateSlider, Tilt, Title, type Pick } from "./ui";
 
@@ -125,6 +125,39 @@ export function Earnings({ rows, rate, setRate, onPick }: { rows: Row[]; rate: n
       </ol>
       <h3 className="mb-6 mt-20 text-3xl sm:text-4xl">Highest estimated earners, per month</h3>
       <Bars onPick={onPick} className="lg:grid-flow-col lg:!grid-cols-2 lg:grid-rows-5 lg:gap-x-6" rows={best.map(({ x, v }) => ({ key: x.slug, label: x.name, value: v, show: `~${usd(v)}`, note: `${k(x.perDay)} plays a day`, g: x }))} />
+    </div></Block>
+  );
+}
+
+const AGES: [Age, string, string][] = [["days", "Days ago", "Launched 3 to 30 days ago."], ["months", "Months ago", "Launched 1 to 12 months ago."], ["years", "Years ago", "Launched more than a year ago."]];
+
+export function Growth({ rows, day, rate, onPick }: { rows: Row[]; day: number; rate: number; onPick: Pick }) {
+  const [age, setAge] = useState<Age>("days"), all = useMemo(() => launches(rows, day, rate), [rows, day, rate]);
+  const [first, ...rest] = all[age].slice(0, 10), note = AGES.find(([id]) => id === age)![2];
+  return (
+    <Block id="growth" className="mt-4 bg-sky"><div className="wrap py-16 lg:py-24">
+      <Title tone="" note="Games that made the most money in the shortest time. The estimate counts every play since launch, and the fastest comes first.">Fastest growth</Title>
+      <p className="mt-9 text-lg font-semibold">When did it launch?</p>
+      <div role="group" aria-label="When did it launch?" className="mt-2 grid max-w-xl grid-cols-3 rounded-full bg-black/12 p-1.5">
+        {AGES.map(([id, label]) => (
+          <button key={id} aria-pressed={age === id} onClick={() => setAge(id)} className={`relative min-h-12 rounded-full font-bold sm:text-lg ${age === id ? "text-white" : "hover:bg-black/10"}`}>
+            {age === id && <motion.span layoutId="age" className="absolute inset-0 rounded-full bg-black" transition={{ type: "spring", stiffness: 400, damping: 34 }} />}<span className="relative">{label}</span>
+          </button>
+        ))}
+      </div>
+      <p aria-live="polite" className="mt-3 font-medium">{note}</p>
+      {first ? (
+        <motion.div key={age} initial={{ opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }} transition={{ type: "spring", stiffness: 160, damping: 22 }} className="mt-7 grid gap-5 lg:grid-cols-[1fr_1.15fr] lg:gap-8">
+          <Tilt max={5} className="h-full">
+            <button onClick={() => onPick(first.g)} className="group relative block aspect-[4/3] h-full w-full overflow-hidden rounded-3xl text-left text-white lg:aspect-auto">
+              <Cover g={first.g} w={1100} className="absolute inset-0 h-full w-full transition-transform duration-500 group-hover:scale-105" />
+              <span className="absolute inset-0 bg-[linear-gradient(0deg,rgb(0_0_0/.95)_6%,rgb(0_0_0/.7)_38%,transparent_75%)]" />
+              <span className="absolute inset-x-0 bottom-0 p-5 sm:p-7"><span className="num money block text-6xl sm:text-8xl">{usd(first.made)}</span><span className="block text-lg font-bold sm:text-2xl">{first.g.name}</span><span className="block opacity-90">Made {sinceLaunch(first)}, about {usd(first.speed)} a day from {k(first.g.plays)} plays</span></span>
+            </button>
+          </Tilt>
+          <Bars onPick={onPick} top={first.speed} rows={rest.map((l) => ({ key: l.g.slug, label: l.g.name, value: l.speed, show: `${usd(l.speed)} a day`, note: `${usd(l.made)} ${sinceLaunch(l)}`, g: l.g }))} />
+        </motion.div>
+      ) : <p className="mt-7 rounded-2xl bg-black/10 p-6 font-medium">No game we follow launched in this time. Pick another one above.</p>}
     </div></Block>
   );
 }

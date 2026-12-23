@@ -97,3 +97,26 @@ export const usd = (n: number) => "$" + (n < 100 ? Math.round(n) : k(n));
 export const pct = (n: number | null) => (n == null ? "–" : `${n > 0 ? "+" : n < 0 ? "−" : ""}${Math.abs(n * 100).toFixed(Math.abs(n) < 0.1 ? 1 : 0)}%`);
 export const date = (day: number, year = false) =>
   new Date(day * 864e5).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC", ...(year && { year: "numeric" }) });
+
+export type Launch = { g: Row; days: number; made: number; speed: number };
+export type Age = "days" | "months" | "years";
+
+/** What each game made per day since it launched, fastest first, split by how long ago that was. The first two days say too little, so they are left out. */
+export function launches(rows: Row[], day: number, rate: number) {
+  const out: Record<Age, Launch[]> = { days: [], months: [], years: [] };
+  for (const g of rows) {
+    if (!g.released || !g.plays || pace(g, day).how === "old") continue;
+    const days = day - epoch(g.released), made = earns(g.plays, g.genre, rate);
+    if (days < 3) continue;
+    out[days < 31 ? "days" : days < 365 ? "months" : "years"].push({ g, days, made, speed: made / days });
+  }
+  for (const list of Object.values(out)) list.sort((a, b) => b.speed - a.speed);
+  return out;
+}
+
+/** "in 19 days", "in 3 months". Some games only list a launch year, so those say "since 2023". */
+export function sinceLaunch({ g, days }: Launch) {
+  if (g.released!.length === 4) return `since ${g.released}`;
+  const [n, unit] = days < 31 ? [days, "day"] : days < 365 ? [Math.max(1, Math.round(days / 30.4)), "month"] : [Math.max(1, Math.floor(days / 365.25)), "year"];
+  return `in ${n} ${unit}${n === 1 ? "" : "s"}`;
+}

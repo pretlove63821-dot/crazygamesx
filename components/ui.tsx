@@ -94,9 +94,9 @@ export function Count({ to, show }: { to: number; show: (n: number) => string })
 
 export type Bar = { key: string; label: string; value: number; show: string; note?: string; g?: Row };
 
-/** A list where each row is its own bar, measured against the biggest. On colour blocks the bars turn white, through `--bar`. */
-export function Bars({ rows, onPick, className = "" }: { rows: Bar[]; onPick?: Pick; className?: string }) {
-  const max = Math.max(...rows.map((r) => r.value), 1e-9);
+/** A list where each row is its own bar, measured against the biggest, or against `top` if that is bigger. On colour blocks the bars turn white, through `--bar`. */
+export function Bars({ rows, onPick, top = 0, className = "" }: { rows: Bar[]; onPick?: Pick; top?: number; className?: string }) {
+  const max = Math.max(top, ...rows.map((r) => r.value), 1e-9);
   return (
     <ul className={`grid grid-cols-[minmax(0,1fr)] gap-1.5 ${className}`}>
       {rows.map((r) => {

@@ -1,15 +1,15 @@
 "use client";
 import { MotionConfig } from "framer-motion";
-import { Flame, Repeat, Shapes, Trophy, Wallet } from "lucide-react";
+import { Flame, Repeat, Rocket, Shapes, Trophy, Wallet } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { RATE, date, full, k, build, matchLive, type Row } from "@/lib/metrics";
 import type { Dataset, Live } from "@/lib/types";
 import Board from "./Board";
 import Detail from "./Detail";
 import Hero from "./Hero";
-import { ComeBack, Earnings, Rising, Types } from "./Sections";
+import { ComeBack, Earnings, Growth, Rising, Types } from "./Sections";
 
-const NAV = [["board", "Ranking", Trophy, "lemon"], ["rising", "Rising", Flame, "fire"], ["comeback", "Come back", Repeat, "rose"], ["earnings", "Earnings", Wallet, "cash"], ["types", "Types", Shapes, "ink"]] as const;
+const NAV = [["board", "Ranking", Trophy, "lemon"], ["rising", "Rising", Flame, "fire"], ["comeback", "Come back", Repeat, "rose"], ["earnings", "Earnings", Wallet, "cash"], ["growth", "Growth", Rocket, "sky"], ["types", "Types", Shapes, "ink"]] as const;
 
 /** Which section the reader is in, for the menu. */
 function useSection() {
@@ -36,11 +36,11 @@ export default function App({ data }: { data: Dataset }) {
       <header className="absolute inset-x-0 top-0 z-40 lg:fixed lg:top-4">
         <div className="wrap flex h-16 items-center justify-between">
           <a href="#" className="num flex items-center gap-2.5 text-2xl lg:rounded-full lg:bg-black lg:py-2 lg:pl-2.5 lg:pr-5"><img src="/icon.svg" alt="" width={34} height={34} />PlayTally</a>
-          <nav aria-label="Sections" className="hidden gap-1 rounded-full bg-black p-1.5 lg:flex">{NAV.map(([id, t, , c]) => <a key={id} {...link(id, c)} className="rounded-full px-5 py-2.5 font-semibold hover:bg-line aria-[current]:bg-[var(--c)] aria-[current]:text-black">{t}</a>)}</nav>
+          <nav aria-label="Sections" className="hidden gap-1 rounded-full bg-black p-1.5 lg:flex">{NAV.map(([id, t, , c]) => <a key={id} {...link(id, c)} className="rounded-full px-4 py-2.5 font-semibold hover:bg-line xl:px-5 aria-[current]:bg-[var(--c)] aria-[current]:text-black">{t}</a>)}</nav>
         </div>
       </header>
-      <nav aria-label="Sections" className="fixed inset-x-3 bottom-[max(.75rem,env(safe-area-inset-bottom))] z-40 grid grid-cols-5 rounded-3xl bg-black/95 p-1.5 ring-1 ring-line shadow-[0_12px_40px_#000a] backdrop-blur-xl lg:hidden">
-        {NAV.map(([id, t, Icon, c]) => <a key={id} {...link(id, c)} className="grid justify-items-center gap-1 whitespace-nowrap rounded-2xl py-2 text-[clamp(.62rem,2.9vw,.75rem)] font-semibold text-ink/80 aria-[current]:bg-[var(--c)] aria-[current]:text-black"><Icon size={20} aria-hidden />{t}</a>)}
+      <nav aria-label="Sections" className="fixed inset-x-3 bottom-[max(.75rem,env(safe-area-inset-bottom))] z-40 grid grid-cols-6 rounded-3xl bg-black/95 p-1.5 ring-1 ring-line shadow-[0_12px_40px_#000a] backdrop-blur-xl lg:hidden">
+        {NAV.map(([id, t, Icon, c]) => <a key={id} {...link(id, c)} className="grid justify-items-center gap-1 whitespace-nowrap rounded-2xl py-2 text-[clamp(.55rem,2.7vw,.75rem)] font-semibold text-ink/80 aria-[current]:bg-[var(--c)] aria-[current]:text-black"><Icon size={20} aria-hidden />{t}</a>)}
       </nav>
       <Hero ranked={ranked} day={day} rate={rate} facts={facts} onPick={setOpen} />
       <main>
@@ -48,6 +48,7 @@ export default function App({ data }: { data: Dataset }) {
         <Rising rows={rows} day={day} onPick={setOpen} />
         <ComeBack rows={rows} day={day} online={online} onPick={setOpen} />
         <Earnings rows={rows} rate={rate} setRate={setRate} onPick={setOpen} />
+        <Growth rows={rows} day={day} rate={rate} onPick={setOpen} />
         <Types rows={rows} rate={rate} onPick={setOpen} />
       </main>
       <footer className="overflow-hidden pb-28 pt-16 text-soft lg:pb-0"><div className="wrap grid gap-10 md:grid-cols-2 [&_a]:text-ink [&_a]:underline">

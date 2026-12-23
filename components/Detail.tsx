@@ -136,7 +136,7 @@ export default function Detail({ g, rows, day, live, rate, setRate, onPick, onCl
               {extra?.stores.map((s) => <a key={s.name} href={s.url} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-13 items-center gap-2 rounded-full bg-panel px-6 font-bold hover:bg-line">{s.name}<ExternalLink size={18} aria-hidden /></a>)}
             </div>
             <Facts items={[
-              g.released && ["Released", nice(g.released), ago(day - epoch(g.released))], extra?.updated && ["Last updated", nice(extra.updated), ago(day - epoch(extra.updated))],
+              g.released && (g.released.length === 4 ? ["Released", g.released] : ["Released", nice(g.released), ago(day - epoch(g.released))]), extra?.updated && ["Last updated", nice(extra.updated), ago(day - epoch(extra.updated))],
               extra && ["Works on phones", extra.ios || extra.android ? "Yes" : "No", extra.ios && extra.android ? "iPhone and Android" : extra.ios ? "iPhone only" : extra.android ? "Android only" : "computer only"],
               extra && ["Sells things inside", extra.shop ? "Yes" : "No"], extra && ["Leaderboard", extra.board ? "Yes" : "No"], extra?.tech && ["Made with", extra.tech],
             ]} />
