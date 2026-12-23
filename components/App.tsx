@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { RATE, date, full, k, build, type Row } from "@/lib/metrics";
 import type { Dataset } from "@/lib/types";
 import Board from "./Board";
@@ -13,8 +13,6 @@ export default function App({ data }: { data: Dataset }) {
   const { rows, day } = useMemo(() => build(data), [data]);
   const ranked = useMemo(() => rows.filter((r) => r.rank).sort((a, b) => a.rank! - b.rank!), [rows]);
   const [open, setOpen] = useState<Row | null>(null), [rate, setRate] = useState(RATE.start);
-  // If the daily update was missed, the first visitor sets it off.
-  useEffect(() => { if (Date.now() - Date.parse(data.updated) > 26 * 36e5) fetch("/api/refresh").catch(() => {}); }, [data.updated]);
   const total = ranked.reduce((s, r) => s + (r.day1 ?? 0), 0);
   const facts = [[k(total), "plays in the last day, across the games we track"], [data.portal.plays, "plays on CrazyGames so far"], [full(data.portal.games), "games on CrazyGames"], [full(data.portal.newIn30), "new games in the last 30 days"]];
   return (

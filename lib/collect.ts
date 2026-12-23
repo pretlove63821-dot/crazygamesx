@@ -85,10 +85,8 @@ function pack(pts: [number, number][]): Hist {
   const to = Math.max(...days), from = Math.max(Math.min(...days), to - KEEP_DAYS + 1);
   return { from, vals: Array.from({ length: to - from + 1 }, (_, i) => m.get(from + i) ?? null) };
 }
-const unpack = (h: Hist | null): [number, number][] =>
-  (h?.vals ?? []).flatMap((v, i) => (v == null ? [] : [[h!.from + i, v] as [number, number]]));
 
-export async function collect(prev: Dataset | null): Promise<Dataset> {
+export async function collect(): Promise<Dataset> {
   const list = (q: string) => get(`${AB}/games?portal=crazygames${q}`).then(slugs);
   const [home, ...lists] = await Promise.all([
     get(`${AB}/portals/crazygames`), list(""), list("&page=2"), list("&page=3"), list("&sort=rising"), list("&sort=rising&page=2"),
@@ -98,19 +96,14 @@ export async function collect(prev: Dataset | null): Promise<Dataset> {
   const top = find("top games"), back = find("stop playing");
   const want = [...new Set([...top, ...back, ...lists.flat(), ...sections.flatMap((s) => s.slugs)])].slice(0, MAX_GAMES);
 
-  const old = new Map(prev?.games.map((g) => [g.slug, g]));
   const got = await pool(want, 6, async (s) => parseGame(s, await get(`${AB}/games/${s}`)));
   const games = got.flatMap((g) => {
     if (!g) return [];
     const rank = (l: string[]) => (l.includes(g.slug) ? l.indexOf(g.slug) + 1 : null);
-    const merged = [...unpack(old.get(g.slug)?.hist ?? null), ...unpack(g.hist)];
-    return [{ ...g, top: g.top ?? rank(top), back: g.back ?? rank(back), hist: merged.length ? pack(merged) : null }];
+    return [{ ...g, top: g.top ?? rank(top), back: g.back ?? rank(back) }];
   });
-  // Some covers come from other sites. Swap in the CrazyGames one, once, and remember it.
-  const ours = (u?: string) => !!u?.startsWith("https://imgs.crazygames.com/");
-  await pool(games.filter((g) => !ours(g.img)), 6, async (g) => {
-    const known = old.get(g.slug)?.img;
-    if (ours(known)) { g.img = known!; return; }
+  // Some covers come from other sites. Swap in the CrazyGames one.
+  await pool(games.filter((g) => !g.img.startsWith("https://imgs.crazygames.com/")), 6, async (g) => {
     const m = (await get(g.url, 1)).match(/"cover":"([\w./-]+)"/);
     if (m) g.img = "https://imgs.crazygames.com/" + m[1];
   });
