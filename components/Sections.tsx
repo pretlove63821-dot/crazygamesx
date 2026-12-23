@@ -102,7 +102,7 @@ export function Earnings({ rows, rate, setRate, onPick }: { rows: Row[]; rate: n
   ];
   return (
     <Block id="earnings" className="bg-cash"><div className="wrap py-16 lg:py-24">
-      <Title tone="" note="These are estimates. CrazyGames keeps real earnings private, and the few developers who shared theirs reported about $0.50 to $5 for every 1,000 plays.">What each game might earn</Title>
+      <Title tone="" note="These are estimates. CrazyGames keeps real earnings private. What a few developers have shared works out at roughly $0.50 to $10 for every 1,000 plays.">What each game might earn</Title>
       <div className="mt-10 grid gap-3">
         <p className="font-semibold">Pick a game</p>
         <div className="scroll-x -mx-4 flex gap-3 px-4 py-1.5 sm:mx-0 sm:px-1.5">

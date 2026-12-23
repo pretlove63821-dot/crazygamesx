@@ -83,7 +83,7 @@ const AS: Record<string, string> = { Action: "Action", Strategy: "Strategy", "Ad
 export const returns = (genre: string) => RETURN.find(([t]) => t === AS[genre])?.[1] ?? null;
 
 /* Earnings are estimates. CrazyGames keeps the real numbers private. */
-export const RATE = { low: 0.5, start: 2, high: 5 };
+export const RATE = { low: 0.3, start: 5, high: 10 };
 const ADS: Record<string, number> = { Strategy: 21, "Adventure & RPG": 9.8, "Puzzle & word": 8.9, Racing: 7, "Simulation & idle": 5.5 };
 export const adsPerPlay = (genre: string) => ADS[genre] ?? 8;
 /** Types that show more ads than usual earn more per play, and the other way round. */
