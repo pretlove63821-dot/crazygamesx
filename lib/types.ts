@@ -11,3 +11,9 @@ export type Dataset = {
   games: Game[];
 };
 export type Live = { name: string; now: number; peak: number };
+/** What a game's own CrazyGames page says about it. */
+export type Extra = {
+  about: string; controls: string[]; tags: string[]; shop: boolean; ios: boolean; android: boolean;
+  multi: boolean; lobby: number | null; board: boolean; tech: string; updated: string | null;
+  stores: { name: string; url: string }[];
+};

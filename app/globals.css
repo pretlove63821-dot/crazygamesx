@@ -25,6 +25,7 @@ button { cursor: pointer; }
 .marquee { animation: slide var(--t, 90s) linear infinite; }
 .marquee.back { animation-direction: reverse; }
 .marquee.up { animation-name: rise; }
+.marquee.up:hover { animation-play-state: paused; }
 @keyframes slide { to { transform: translateX(-50%); } }
 @keyframes rise { to { transform: translateY(-50%); } }
 .flow { background: radial-gradient(circle, currentColor 2.5px, transparent 3px) 0 50% / 14px 14px; animation: flow 0.9s linear infinite; }

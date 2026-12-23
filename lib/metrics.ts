@@ -1,4 +1,4 @@
-import type { Dataset, Game } from "./types";
+import type { Dataset, Game, Live } from "./types";
 
 export type Row = Game & {
   day1: number | null; week: number | null; month: number | null; growth: number | null;
@@ -57,11 +57,38 @@ export function build(data: Dataset): { rows: Row[]; day: number } {
   return { rows, day };
 }
 
+export type Pace = { perDay: number; how: "week" | "old" | "life" | "none"; day?: number; days?: number };
+export const epoch = (iso: string) => Math.floor(Date.parse(iso) / 864e5);
+
+/** A typical day for a game. Without counts from this week we use its last known week, then its average since release. */
+export function pace(g: Row, day: number): Pace {
+  if (g.perDay > 0) return { perDay: g.perDay, how: "week" };
+  const last = (g.hist?.vals ?? []).flatMap((v, i) => (v == null ? [] : [{ v, d: g.hist!.from + i }])).slice(-7);
+  const mean = last.reduce((s, x) => s + x.v, 0) / (last.length || 1);
+  if (mean > 0) return { perDay: mean, how: "old", day: last.at(-1)!.d };
+  const days = g.released ? Math.max(1, day - epoch(g.released) + 1) : 0;
+  return g.plays && days ? { perDay: g.plays / days, how: "life", days } : { perDay: 0, how: "none" };
+}
+
+/** Live player counts, matched to our games by name and keyed by slug. */
+export function matchLive(rows: Row[], live: Live[]) {
+  const id = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, ""), slug = new Map(rows.map((g) => [id(g.name), g.slug]));
+  return new Map(live.flatMap((l) => { const s = slug.get(id(l.name)); return s && l.now ? [[s, l] as const] : []; }));
+}
+
+/** Share of new players who return one day later, from CrazyGames' guides for developers. */
+export const RETURN: [string, number][] = [["Action", 8.1], ["Word", 7.6], ["Strategy", 7.5], ["Adventure", 7.4], ["Simulation", 7.4], ["Clicker", 6.6], ["Shooting", 6.5], ["Puzzle", 6.2], ["Hypercasual", 6], ["Driving", 5.7], [".io", 5.7]];
+export const RETURN_ALL = 6.7;
+const AS: Record<string, string> = { Action: "Action", Strategy: "Strategy", "Adventure & RPG": "Adventure", "Simulation & idle": "Simulation", Shooter: "Shooting", "Puzzle & word": "Puzzle", "Arcade & casual": "Hypercasual", Racing: "Driving", "Multiplayer & .io": ".io" };
+export const returns = (genre: string) => RETURN.find(([t]) => t === AS[genre])?.[1] ?? null;
+
 /* Earnings are estimates. CrazyGames keeps the real numbers private. */
 export const RATE = { low: 0.5, start: 2, high: 5 };
 const ADS: Record<string, number> = { Strategy: 21, "Adventure & RPG": 9.8, "Puzzle & word": 8.9, Racing: 7, "Simulation & idle": 5.5 };
 export const adsPerPlay = (genre: string) => ADS[genre] ?? 8;
-export const earns = (plays: number, genre: string, rate: number) => (plays / 1000) * rate * Math.min(2, Math.max(0.7, adsPerPlay(genre) / 8));
+/** Types that show more ads than usual earn more per play, and the other way round. */
+export const boost = (genre: string) => Math.min(2, Math.max(0.7, adsPerPlay(genre) / 8));
+export const earns = (plays: number, genre: string, rate: number) => (plays / 1000) * rate * boost(genre);
 
 const short = new Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 1 });
 export const k = (n: number | null) => (n == null ? "–" : n < 1000 ? String(Math.round(n)) : short.format(n));

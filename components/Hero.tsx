@@ -5,24 +5,24 @@ import { useRef } from "react";
 import { date, earns, full, k, usd, type Row } from "@/lib/metrics";
 import { Count, Cover, Letters, Magnetic, Spark, Tilt, Title, Trend, type Pick } from "./ui";
 
-/** Today's busiest games on tilted, moving columns. They swing flat as you scroll away. */
-function Wall({ games }: { games: Row[] }) {
+/** Today's busiest games on tilted, moving columns. They swing flat as you scroll away. The same games are in the ranking for keyboard and screen reader users. */
+function Wall({ games, onPick }: { games: Row[]; onPick: Pick }) {
   const ref = useRef<HTMLDivElement>(null);
   const { scrollYProgress: p } = useScroll({ target: ref, offset: ["start start", "end start"] });
   const rotateY = useTransform(p, [0, 1], [-24, 0]), rotateX = useTransform(p, [0, 1], [14, 0]), rotateZ = useTransform(p, [0, 1], [7, 0]);
   return (
     <div ref={ref} aria-hidden className="absolute inset-x-0 top-0 h-[46%] overflow-hidden sm:h-[58%] [perspective:1200px] lg:inset-y-0 lg:left-[44%] lg:h-full">
-      <motion.div style={{ rotateX, rotateY, rotateZ }} className="absolute -inset-x-[4%] -top-[18%] grid grid-cols-3 gap-2.5 sm:gap-4">
+      <motion.div style={{ rotateX, rotateY, rotateZ }} className="absolute -inset-x-[4%] -top-[18%] grid grid-cols-3">
         {[0, 1, 2].map((c) => {
           const col = games.slice(c * 9, c * 9 + 9);
           return (
             <div key={c} style={{ ["--t" as string]: `${64 + c * 16}s` }} className={`marquee up ${c === 1 ? "back" : ""}`}>
-              {[...col, ...col].map((g, i) => <Cover key={i} g={g} w={480} eager={i < 5} className="mb-2.5 aspect-[4/3] w-full rounded-xl sm:mb-4 sm:rounded-3xl" />)}
+              {[...col, ...col].map((g, i) => <div key={i} onClick={() => onPick(g)} className="cursor-pointer px-[5px] pb-2.5 hover:brightness-125 sm:px-2 sm:pb-4"><Cover g={g} w={480} eager={i < 5} className="aspect-[4/3] w-full rounded-xl sm:rounded-3xl" /></div>)}
             </div>
           );
         })}
       </motion.div>
-      <div className="absolute inset-0 bg-[linear-gradient(180deg,rgb(0_0_0/.8)_0%,transparent_24%,transparent_40%,rgb(0_0_0/.88)_66%,#000_90%)] lg:bg-[linear-gradient(90deg,#000_0%,transparent_30%),linear-gradient(180deg,rgb(0_0_0/.8)_0%,transparent_18%,transparent_80%,#000_100%)]" />
+      <div className="pointer-events-none absolute inset-0 bg-[linear-gradient(180deg,rgb(0_0_0/.8)_0%,transparent_24%,transparent_40%,rgb(0_0_0/.88)_66%,#000_90%)] lg:bg-[linear-gradient(90deg,#000_0%,transparent_30%),linear-gradient(180deg,rgb(0_0_0/.8)_0%,transparent_18%,transparent_80%,#000_100%)]" />
     </div>
   );
 }
@@ -55,8 +55,8 @@ export default function Hero({ ranked, day, rate, facts, onPick }: { ranked: Row
   return (
     <>
       <header className="relative flex min-h-[100svh] items-end overflow-hidden pb-28 pt-40 lg:items-center lg:pb-10 lg:pt-24">
-        <Wall games={ranked.slice(0, 27)} />
-        <div className="wrap relative w-full">
+        <Wall games={ranked.slice(0, 27)} onPick={onPick} />
+        <div className="wrap pointer-events-none relative w-full [&_a]:pointer-events-auto [&_p]:pointer-events-auto">
           <h1 aria-label={line} className="max-w-[13ch] text-[clamp(2.5rem,12.7vw,3.1rem)] leading-[0.95] sm:text-[clamp(3.4rem,6.7vw,7rem)] sm:leading-[0.95]"><Letters text={line} step={0.022} tone="gold" /></h1>
           <div className="mt-5 flex flex-col gap-7">
             <p className="max-w-lg text-lg text-ink/80 sm:text-xl">That is {(a.day1! / b.day1!).toFixed(1)} times as many plays as {b.name}, in second place, and worth about {usd(earns(a.day1!, a.genre, rate))} to its developer by our estimate. Counted up to {date(day, true)}.</p>

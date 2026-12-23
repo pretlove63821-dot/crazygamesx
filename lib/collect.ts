@@ -1,4 +1,4 @@
-import type { Dataset, Game, Hist, Live } from "./types";
+import type { Dataset, Extra, Game, Hist, Live } from "./types";
 
 const AB = "https://gamestats.appbrain.com";
 const UA = "PlayTally/1.0 (daily game stats page)";
@@ -119,4 +119,23 @@ export async function collectLive(): Promise<Live[]> {
     const cells = [...m[3].matchAll(/<td[^>]*>([\s\S]*?)<\/td>/g)].map((c) => num(text(c[1])));
     return { name: decode(m[1]), now: +m[2], peak: cells.at(-1) ?? 0 };
   });
+}
+
+/** Reads one game's page on CrazyGames. Null means the page is gone. */
+export async function collectExtra(slug: string): Promise<Extra | null> {
+  const html = await get(`https://www.crazygames.com/game/${slug}`).catch((e) => { if (/^404 /.test(e.message)) return null; throw e; });
+  if (html == null) return null;
+  const json = html.match(/__NEXT_DATA__"[^>]*>(\{[\s\S]*?\})<\/script>/);
+  const g = json && JSON.parse(json[1]).props?.pageProps?.game;
+  if (!g) throw new Error("CrazyGames game page changed");
+  const link = (name: string, url: unknown) => (typeof url === "string" && url.startsWith("https://") ? [{ name, url }] : []);
+  return {
+    about: text(g.descriptionFirst ?? "").slice(0, 700),
+    controls: [...String(g.controls ?? "").matchAll(/<(?:li|p)\b[^>]*>([\s\S]*?)<\/(?:li|p)>/g)].map((m) => text(m[1]).slice(0, 140)).filter((c) => c && !/controls:?$/i.test(c)).slice(0, 8),
+    tags: (g.tags ?? []).map((t: { name?: string }) => t.name ?? "").filter(Boolean).slice(0, 12),
+    shop: !!g.hasIap, ios: !!g.iosFriendly, android: !!g.androidFriendly,
+    multi: !!g.multiplayerOptions?.isMultiplayer, lobby: g.multiplayerOptions?.maxLobbySize ?? null,
+    board: !!g.hasLeaderboard, tech: /iframe/i.test(g.loaderTypeLabel ?? "") ? "" : (g.loaderTypeLabel ?? ""), updated: g.lastFileUpdatedOn ?? null,
+    stores: [...link("App Store", g.appStoreUrl), ...link("Google Play", g.playStoreUrl), ...link("Steam", g.steamStoreUrl)],
+  };
 }

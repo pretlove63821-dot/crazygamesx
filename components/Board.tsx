@@ -18,12 +18,16 @@ export default function Board({ rows, rate, onPick }: { rows: Row[]; rate: numbe
   const genres = useMemo(() => [...new Set(rows.map((r) => r.genre))].sort(), [rows]);
   const list = useMemo(() => {
     const value = (r: Row) => (key === "earn" ? earns(r.perDay, r.genre, rate) : key === "growth" ? (r.perDay < 2000 ? null : r.growth) : key === "rating" ? (r.votes < 1e4 ? null : r.rating + r.votes / 1e10) : r[key]);
-    return rows.flatMap((r) => { const v = value(r); return v == null || !(key === "growth" || v > 0) ? [] : [{ r, v }]; })
+    const wanted = (r: Row) => (!genre || r.genre === genre) && (r.name + " " + r.dev).toLowerCase().includes(q.trim().toLowerCase());
+    const found = rows.flatMap((r) => { const v = value(r); return v == null || !(key === "growth" || v > 0) ? [] : [{ r, v }]; })
       .sort((a, b) => b.v - a.v).map((x, i) => ({ ...x, place: i + 1 }))
-      .filter(({ r }) => (!genre || r.genre === genre) && (r.name + " " + r.dev).toLowerCase().includes(q.trim().toLowerCase()));
+      .filter(({ r }) => wanted(r));
+    // A search also finds games that have no number for this list. They come last, without a place.
+    const rest = q.trim() ? rows.filter((r) => wanted(r) && !found.some((x) => x.r === r)).sort((a, b) => b.plays - a.plays).map((r) => ({ r, v: 0, place: 0 })) : [];
+    return [...found, ...rest];
   }, [rows, key, q, genre, rate]);
   const tab = TABS.find((t) => t[0] === key)!, max = Math.max(...list.map((x) => x.v), 1e-9);
-  const main = (r: Row) => (key === "growth" ? pct(r.growth) : key === "earn" ? `~${usd(earns(r.perDay, r.genre, rate) * 30)}` : key === "rating" ? `${r.rating}%` : k(r[key]));
+  const main = (r: Row) => (key === "growth" ? pct(r.growth) : key === "earn" ? (r.perDay ? `~${usd(earns(r.perDay, r.genre, rate) * 30)}` : "–") : key === "rating" ? `${r.rating}%` : k(r[key]));
   // The one column that would repeat the headline number shows the last day instead.
   const side: [string, string, (r: Row) => React.ReactNode][] = [
     key === "growth" ? ["Last day", "w-24", (r) => k(r.day1)] : ["Week", "w-24", (r) => <Trend v={r.growth} />],
@@ -58,7 +62,7 @@ export default function Board({ rows, rate, onPick }: { rows: Row[]; rate: numbe
               <span aria-hidden className="absolute inset-y-0 left-[var(--c)] right-0"><span style={{ width: `${Math.max(0, (v / max) * 100)}%` }} className="absolute inset-y-0 left-0 border-b-4 border-lemon bg-[linear-gradient(90deg,#262626,#4a4a4a)] transition-[width] duration-700" /></span>
               <span className="relative w-[var(--c)] shrink-0 self-stretch overflow-hidden">
                 <Cover g={r} w={360} className="aspect-video h-full w-full transition-transform duration-500 group-hover:scale-110" />
-                <span className={`num absolute bottom-0 left-0 rounded-tr-xl px-2.5 py-1 text-lg sm:text-2xl ${place < 4 ? "bg-lemon text-black" : "bg-black text-white"}`}><span className="sr-only">Number </span>{place}</span>
+                {place > 0 && <span className={`num absolute bottom-0 left-0 rounded-tr-xl px-2.5 py-1 text-lg sm:text-2xl ${place < 4 ? "bg-lemon text-black" : "bg-black text-white"}`}><span className="sr-only">Number </span>{place}</span>}
               </span>
               <span className="relative min-w-0 flex-1 py-2.5">
                 <span className="line-clamp-2 font-bold leading-tight sm:text-xl">{r.name}</span>

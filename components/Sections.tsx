@@ -1,10 +1,10 @@
 "use client";
 import { motion, useScroll, useTransform } from "framer-motion";
 import { Handshake, Megaphone, Play, Wallet } from "lucide-react";
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { RATE, adsPerPlay, earns, full, k, pct, usd, type Row } from "@/lib/metrics";
+import { useMemo, useRef, useState, type ReactNode } from "react";
+import { RETURN, RETURN_ALL, adsPerPlay, earns, full, k, pct, usd, type Row } from "@/lib/metrics";
 import type { Live } from "@/lib/types";
-import { Bars, Block, Count, Cover, Tilt, Title, type Pick } from "./ui";
+import { Bars, Block, Count, Cover, RateSlider, Tilt, Title, type Pick } from "./ui";
 
 const byDay = (a: Row, b: Row) => (b.day1 ?? 0) - (a.day1 ?? 0);
 
@@ -44,8 +44,6 @@ export function Rising({ rows, day, onPick }: { rows: Row[]; day: number; onPick
   );
 }
 
-const RETURN: [string, number][] = [["Action", 8.1], ["Word", 7.6], ["Strategy", 7.5], ["Adventure", 7.4], ["Simulation", 7.4], ["Clicker", 6.6], ["Shooting", 6.5], ["Puzzle", 6.2], ["Hypercasual", 6], ["Driving", 5.7], [".io", 5.7]];
-
 /** A card that shrinks back a little as the next one slides over it. */
 function Card({ children, color, last }: { children: ReactNode; color: string; last?: boolean }) {
   const ref = useRef<HTMLDivElement>(null);
@@ -54,16 +52,11 @@ function Card({ children, color, last }: { children: ReactNode; color: string; l
   return <motion.article ref={ref} style={{ scale }} className={`origin-top overflow-hidden rounded-[2rem] p-5 sm:p-8 lg:rounded-[2.5rem] lg:p-10 ${color}`}>{children}</motion.article>;
 }
 
-export function ComeBack({ rows, day, onPick }: { rows: Row[]; day: number; onPick: Pick }) {
-  const [live, setLive] = useState<Live[] | null>(null);
-  useEffect(() => { fetch("/api/live").then((r) => r.json()).then((d) => setLive(d.rows), () => setLive([])); }, []);
+export function ComeBack({ rows, day, online, onPick }: { rows: Row[]; day: number; online: Map<string, Live> | null; onPick: Pick }) {
   const back = rows.filter((g) => g.back).sort((a, b) => a.back! - b.back!).slice(0, 12);
   const years = (g: Row) => Math.floor((day * 864e5 - Date.parse(g.released!)) / 31557600000);
   const old = rows.filter((g) => g.released && years(g) >= 3 && g.day1).sort(byDay).slice(0, 7);
-  const online = useMemo(() => {
-    const id = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, ""), map = new Map(rows.map((g) => [id(g.name), g]));
-    return (live ?? []).flatMap((l) => { const g = map.get(id(l.name)); return g && l.now ? [{ key: g.slug, label: g.name, value: l.now, show: full(l.now), g }] : []; }).slice(0, 7);
-  }, [live, rows]);
+  const busy = useMemo(() => { const by = new Map(rows.map((g) => [g.slug, g])); return [...(online ?? [])].slice(0, 7).map(([slug, l]) => { const g = by.get(slug)!; return { key: slug, label: g.name, value: l.now, show: full(l.now), g }; }); }, [online, rows]);
   const head = "text-3xl sm:text-4xl", text = "mt-3 font-medium opacity-85";
   return (
     <section id="comeback" className="wrap py-16 lg:py-24">
@@ -82,13 +75,13 @@ export function ComeBack({ rows, day, onPick }: { rows: Row[]; day: number; onPi
             <div><h3 className={head}>Years old and still busy</h3><p className={`${text} mb-5`}>Out for 3 years or more, by plays in the last day.</p>
               <Bars onPick={onPick} rows={old.map((g) => ({ key: g.slug, label: g.name, value: g.day1!, show: k(g.day1), note: `${years(g)} years old`, g }))} /></div>
             <div><h3 className={`${head} flex items-center gap-3`}>Online right now<span aria-hidden className="relative size-3.5 rounded-full bg-[#e0102b] before:absolute before:inset-0 before:animate-ping before:rounded-full before:bg-[#e0102b] motion-reduce:before:hidden" /></h3><p className={`${text} mb-5`}>Players this minute on every site, not only CrazyGames.</p>
-              {live === null ? <p>Counting players…</p> : online.length ? <Bars onPick={onPick} rows={online} /> : <p>Live counts are not available right now. Reload to try again.</p>}</div>
+              {online === null ? <p>Counting players…</p> : busy.length ? <Bars onPick={onPick} rows={busy} /> : <p>Live counts are not available right now. Reload to try again.</p>}</div>
           </div>
         </Card>
         <Card last color="bg-rose text-black [--bar:rgb(255_255_255/.5)]">
           <div className="grid gap-8 lg:grid-cols-[17rem_1fr] lg:gap-10">
             <div><h3 className={head}>Action games bring the most players back the next day</h3><p className={text}>Share of new players who return one day later, from CrazyGames’ guides for developers.</p>
-              <p className="num mt-7 text-6xl">6.7%</p><p className="mt-1 font-medium opacity-85">is the site average. Strong games reach 10 to 15%.</p></div>
+              <p className="num mt-7 text-6xl">{RETURN_ALL}%</p><p className="mt-1 font-medium opacity-85">is the site average. Strong games reach 10 to 15%.</p></div>
             <Bars rows={RETURN.map(([label, value]) => ({ key: label, label, value, show: `${value}%` }))} />
           </div>
         </Card>
@@ -117,8 +110,7 @@ export function Earnings({ rows, rate, setRate, onPick }: { rows: Row[]; rate: n
         </div>
         <select aria-label="Or pick from more games" value={g.slug} onChange={(e) => setSlug(e.target.value)} className="min-h-12 w-full min-w-0 rounded-full bg-black px-5 text-base text-white sm:w-80">{list.slice(0, 150).map((x) => <option key={x.slug} value={x.slug}>{x.name}</option>)}</select>
       </div>
-      <label className="mt-8 grid font-semibold"><span className="text-lg">Developer earns <span className="num text-3xl">${rate.toFixed(2)}</span> per 1,000 plays</span>
-        <input type="range" min={RATE.low} max={RATE.high} step={0.1} value={rate} onChange={(e) => setRate(+e.target.value)} style={{ ["--p" as string]: `${((rate - RATE.low) / (RATE.high - RATE.low)) * 100}%` }} className="w-full" /></label>
+      <RateSlider rate={rate} setRate={setRate} className="mt-8" />
       <ol className="mt-6 flex flex-col lg:flex-row lg:items-stretch">
         {steps.map(({ Icon, t, v, n }) => (
           <li key={t} className="flex flex-1 flex-col lg:flex-row lg:items-center">
@@ -128,7 +120,7 @@ export function Earnings({ rows, rate, setRate, onPick }: { rows: Row[]; rate: n
         ))}
         <li className="relative overflow-hidden rounded-3xl p-5 text-white lg:flex-[1.5] lg:p-6">
           <Cover key={g.slug} g={g} w={640} className="absolute inset-0 h-full w-full" /><span className="absolute inset-0 bg-[linear-gradient(100deg,rgb(0_0_0/.92)_35%,rgb(0_0_0/.5))]" />
-          <div className="relative"><span className="flex items-center gap-2 font-semibold"><Wallet size={20} className="text-cash" aria-hidden />{g.name}’s developer gets about</span><span className="num money mt-1 block text-6xl lg:text-7xl"><Count to={dev * 30} show={usd} /></span><span className="block opacity-90">a month. That is {usd(dev)} a day, or {usd(dev * 365)} a year.</span></div>
+          <div className="relative"><span className="flex items-center gap-2 font-semibold"><Wallet size={20} className="text-cash" aria-hidden />{g.name}’s developer gets about</span><span className="num money mt-1 block text-6xl lg:text-7xl"><Count to={dev * 30} show={usd} /></span><span className="block opacity-90">a month. That is {usd(dev)} a day, or {usd(dev * 365)} a year.</span><button onClick={() => onPick(g)} className="mt-4 min-h-12 rounded-full bg-cash px-5 font-bold text-black hover:bg-white">See everything about this game</button></div>
         </li>
       </ol>
       <h3 className="mb-6 mt-20 text-3xl sm:text-4xl">Highest estimated earners, per month</h3>
@@ -150,7 +142,7 @@ function tiles(items: [string, number][], ratio: number, x = 0, y = 0, w = 100, 
     : [...tiles(a, ratio, x, y, w, h * f), ...tiles(b, ratio, x, y + h * f, w, h * (1 - f))];
 }
 
-export function Types({ rows, rate }: { rows: Row[]; rate: number }) {
+export function Types({ rows, rate, onPick }: { rows: Row[]; rate: number; onPick: Pick }) {
   const group = (by: (g: Row) => string) => {
     const m = new Map<string, { plays: number; n: number; money: number; top: Row }>();
     rows.forEach((g) => { const x = m.get(by(g)) ?? { plays: 0, n: 0, money: 0, top: g }; x.plays += g.day1 ?? 0; x.n++; x.money += earns(g.perDay, g.genre, rate); if (byDay(g, x.top) < 0) x.top = g; m.set(by(g), x); });
@@ -163,19 +155,19 @@ export function Types({ rows, rate }: { rows: Row[]; rate: number }) {
       const d = map.get(t)!, size = Math.sqrt(w * h);
       return (
         <li key={t} className="absolute p-1" style={{ left: `${x}%`, top: `${y}%`, width: `${w}%`, height: `${h}%` }}>
-          <div className="relative flex h-full flex-col justify-end overflow-hidden rounded-2xl p-3 sm:p-4"><Cover g={d.top} w={640} className="absolute inset-0 h-full w-full" /><span className="absolute inset-0 bg-[linear-gradient(0deg,rgb(0_0_0/.92)_6%,rgb(0_0_0/.5)_45%,transparent)]" />
-            <span className={`num relative ${size > 42 ? "text-4xl sm:text-7xl" : size > 30 ? "text-2xl sm:text-5xl" : "text-xl sm:text-3xl"}`}>{Math.round((d.plays / all) * 100)}%</span><span className="relative text-sm font-bold leading-tight sm:text-base">{t}</span><span className="relative hidden text-sm opacity-80 sm:block">{k(d.plays)} plays</span></div>
+          <button onClick={() => onPick(d.top)} className="group relative flex h-full w-full flex-col justify-end overflow-hidden rounded-2xl p-3 text-left sm:p-4"><Cover g={d.top} w={640} className="absolute inset-0 h-full w-full transition-transform duration-500 group-hover:scale-105" /><span className="absolute inset-0 bg-[linear-gradient(0deg,rgb(0_0_0/.92)_6%,rgb(0_0_0/.5)_45%,transparent)]" />
+            <span className={`num relative ${size > 42 ? "text-4xl sm:text-7xl" : size > 30 ? "text-2xl sm:text-5xl" : "text-xl sm:text-3xl"}`}>{Math.round((d.plays / all) * 100)}%</span><span className="relative text-sm font-bold leading-tight sm:text-base">{t}</span><span className="relative hidden text-sm opacity-80 sm:block">{k(d.plays)} plays</span><span className="sr-only">Open {d.top.name}, its most played game</span></button>
         </li>
       );
     })}</ul>
   );
   return (
     <section id="types" className="wrap py-16 lg:py-24">
-      <Title note="Each picture is a type of game. The bigger it is, the more plays it had in the last day. Types under 2% are left out.">What everyone plays</Title>
+      <Title note="Each picture is a type of game. The bigger it is, the more plays it had in the last day. Types under 2% are left out. Tap one to open its most played game.">What everyone plays</Title>
       {box(9, 0.4, "-mx-1 mt-8 aspect-[0.72] sm:hidden")}
       {box(11, 1.9, "-mx-1 mt-8 hidden aspect-[1.9] sm:block")}
       <h3 className="mb-6 mt-20 text-3xl sm:text-4xl">Biggest developers, by plays in the last day</h3>
-      <Bars className="lg:grid-flow-col lg:!grid-cols-2 lg:grid-rows-5 lg:gap-x-6" rows={devs.map(([t, x]) => ({ key: t, label: t, value: x.plays, show: k(x.plays), note: `about ${usd(x.money)} a day`, g: { ...x.top, name: t } }))} />
+      <Bars onPick={onPick} className="lg:grid-flow-col lg:!grid-cols-2 lg:grid-rows-5 lg:gap-x-6" rows={devs.map(([t, x]) => ({ key: t, label: t, value: x.plays, show: k(x.plays), note: `about ${usd(x.money)} a day`, g: x.top }))} />
     </section>
   );
 }

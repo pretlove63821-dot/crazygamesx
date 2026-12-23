@@ -2,7 +2,7 @@
 import { animate, motion, useInView, useMotionValue, useReducedMotion, useScroll, useSpring, useTransform } from "framer-motion";
 import { TrendingDown, TrendingUp } from "lucide-react";
 import { useEffect, useId, useRef, useState, type PointerEvent, type ReactNode } from "react";
-import { pct, type Row } from "@/lib/metrics";
+import { RATE, pct, type Row } from "@/lib/metrics";
 
 export type Pick = (g: Row) => void;
 
@@ -112,6 +112,14 @@ export function Bars({ rows, onPick, className = "" }: { rows: Bar[]; onPick?: P
         return <li key={r.key}>{g && onPick ? <button onClick={() => onPick(g)} className={`${row} transition-transform hover:translate-x-1.5`}>{inside}</button> : <div className={row}>{inside}</div>}</li>;
       })}
     </ul>
+  );
+}
+
+/** What a developer earns per 1,000 plays. One setting for the whole site. */
+export function RateSlider({ rate, setRate, className = "" }: { rate: number; setRate: (n: number) => void; className?: string }) {
+  return (
+    <label className={`grid font-semibold ${className}`}><span className="text-lg">Developer earns <span className="num text-3xl">${rate.toFixed(2)}</span> per 1,000 plays</span>
+      <input type="range" min={RATE.low} max={RATE.high} step={0.1} value={rate} onChange={(e) => setRate(+e.target.value)} style={{ ["--p" as string]: `${((rate - RATE.low) / (RATE.high - RATE.low)) * 100}%` }} className="w-full" /></label>
   );
 }
 
