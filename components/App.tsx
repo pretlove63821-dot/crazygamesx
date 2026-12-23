@@ -2,8 +2,8 @@
 import { MotionConfig } from "framer-motion";
 import { Flame, Repeat, Rocket, Shapes, Trophy, Wallet } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
-import { RATE, date, full, k, build, matchLive, type Row } from "@/lib/metrics";
-import type { Dataset, Live } from "@/lib/types";
+import { RATE, date, full, k, build, matchLive, unslim, type Row } from "@/lib/metrics";
+import type { Dataset, Live, Slim } from "@/lib/types";
 import Board from "./Board";
 import Detail from "./Detail";
 import Hero from "./Hero";
@@ -23,13 +23,17 @@ function useSection() {
 }
 
 export default function App({ data }: { data: Dataset }) {
-  const { rows, day } = useMemo(() => build(data), [data]);
-  const ranked = useMemo(() => rows.filter((r) => r.rank).sort((a, b) => a.rank! - b.rank!), [rows]);
+  const { rows: busy, day, one } = useMemo(() => build(data), [data]);
+  const ranked = useMemo(() => busy.filter((r) => r.rank).sort((a, b) => a.rank! - b.rank!), [busy]);
+  // The busiest games come with the page. All the others follow right after, so the page itself opens fast.
+  const [others, setOthers] = useState<Row[] | null>(null), [failed, setFailed] = useState(false);
+  useEffect(() => { fetch("/api/games").then((r) => r.json()).then((list: Slim[]) => setOthers(list.map(unslim)), () => setFailed(true)); }, []);
+  const rows = useMemo(() => { const have = new Set(busy.map((g) => g.slug)); return [...busy, ...(others ?? []).filter((g) => !have.has(g.slug))]; }, [busy, others]);
   const [open, setOpen] = useState<Row | null>(null), [rate, setRate] = useState(RATE.start);
   const [live, setLive] = useState<Live[] | null>(null), online = useMemo(() => live && matchLive(rows, live), [rows, live]);
   useEffect(() => { fetch("/api/live").then((r) => r.json()).then((d) => setLive(d.rows), () => setLive([])); }, []);
-  const total = ranked.reduce((s, r) => s + (r.day1 ?? 0), 0);
-  const facts = [[k(total), "plays in the last day in the games we track"], [data.portal.plays, "plays on CrazyGames so far"], [full(data.portal.games), "games on CrazyGames"], [full(data.portal.newIn30), "new games in the last 30 days"]];
+  const total = rows.reduce((s, r) => s + (r.day1 ?? 0), 0);
+  const facts = [[k(total), `plays in a day in the ${full(rows.length)} games we follow`], [data.portal.plays, "plays on CrazyGames so far"], [full(data.portal.games), "games on CrazyGames"], [full(data.portal.newIn30), "new games in the last 30 days"]];
   const now = useSection(), link = (id: string, color: string) => ({ href: `#${id}`, style: { ["--c" as string]: `var(--color-${color})` }, "aria-current": now === id ? ("true" as const) : undefined });
   return (
     <MotionConfig reducedMotion="user">
@@ -44,7 +48,7 @@ export default function App({ data }: { data: Dataset }) {
       </nav>
       <Hero ranked={ranked} day={day} rate={rate} facts={facts} onPick={setOpen} />
       <main>
-        <Board rows={rows} rate={rate} onPick={setOpen} />
+        <Board rows={rows} loading={!others && !failed} rate={rate} onPick={setOpen} />
         <Rising rows={rows} day={day} onPick={setOpen} />
         <ComeBack rows={rows} day={day} online={online} onPick={setOpen} />
         <Earnings rows={rows} rate={rate} setRate={setRate} onPick={setOpen} />
@@ -53,9 +57,9 @@ export default function App({ data }: { data: Dataset }) {
       </main>
       <footer className="overflow-hidden pb-28 pt-16 text-soft lg:pb-0"><div className="wrap grid gap-10 md:grid-cols-2 [&_a]:text-ink [&_a]:underline">
         <div><h2 className="mb-3 !text-3xl text-ink">Where the numbers come from</h2><p>Play counts, likes and homepage lists: <a href="https://gamestats.appbrain.com/portals/crazygames">AppBrain Game Stats</a>, which reads CrazyGames’ public pages daily. Players online: <a href="https://webgamedb.com">WebGameDB</a>. Return rates and ads per play: <a href="https://docs.crazygames.com/resources/data-dictionary/">CrazyGames’ developer guides</a>. Earnings are our own estimates.</p></div>
-        <div><h2 className="mb-3 !text-3xl text-ink">How fresh it is</h2><p>Updated once a day. Last update: {date(Date.parse(data.updated) / 864e5, true)}, with plays counted up to {date(day, true)}. When the tracker misses a day and then counts two at once, we split them evenly. We follow {data.games.length} games: the most played, the fastest growing and those on CrazyGames’ homepage. PlayTally is independent and not connected to CrazyGames, AppBrain or WebGameDB.</p></div>
+        <div><h2 className="mb-3 !text-3xl text-ink">How fresh it is</h2><p>We follow {full(rows.length)} games. The {full(busy.length)} busiest are updated every day, and every other game at least once a week. Opening a game always loads its newest numbers. Last update: {date(Date.parse(data.updated) / 864e5, true)}, with plays counted up to {date(day, true)}. When the tracker misses a day and then counts two at once, we split them evenly. PlayTally is independent and not connected to CrazyGames, AppBrain or WebGameDB.</p></div>
       </div><p aria-hidden className="num pearl mt-14 text-center text-[21vw] leading-[0.8] lg:-mb-[2vw]">PlayTally</p></footer>
-      {open && <Detail key={open.slug} g={open} rows={rows} day={day} live={online?.get(open.slug)} rate={rate} setRate={setRate} onPick={setOpen} onClose={() => setOpen(null)} />}
+      {open && <Detail key={open.slug} row={open} one={one} rows={rows} day={day} live={online?.get(open.slug)} rate={rate} setRate={setRate} onPick={setOpen} onClose={() => setOpen(null)} />}
     </MotionConfig>
   );
 }

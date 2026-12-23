@@ -91,7 +91,7 @@ export function ComeBack({ rows, day, online, onPick }: { rows: Row[]; day: numb
 }
 
 export function Earnings({ rows, rate, setRate, onPick }: { rows: Row[]; rate: number; setRate: (n: number) => void; onPick: Pick }) {
-  const list = useMemo(() => rows.filter((g) => g.perDay > 0).sort((a, b) => b.perDay - a.perDay), [rows]);
+  const list = useMemo(() => rows.filter((g) => g.pace.how === "week").sort((a, b) => b.perDay - a.perDay), [rows]);
   const [slug, setSlug] = useState(list[0].slug), g = list.find((x) => x.slug === slug) ?? list[0];
   const best = list.map((x) => ({ x, v: earns(x.perDay, x.genre, rate) * 30 })).sort((a, b) => b.v - a.v).slice(0, 10);
   const ads = adsPerPlay(g.genre), dev = earns(g.perDay, g.genre, rate);

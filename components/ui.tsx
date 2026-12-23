@@ -2,7 +2,7 @@
 import { animate, motion, useInView, useMotionValue, useReducedMotion, useScroll, useSpring, useTransform } from "framer-motion";
 import { TrendingDown, TrendingUp } from "lucide-react";
 import { useEffect, useId, useRef, useState, type PointerEvent, type ReactNode } from "react";
-import { RATE, pct, type Row } from "@/lib/metrics";
+import { RATE, pct, spark, type Row } from "@/lib/metrics";
 
 export type Pick = (g: Row) => void;
 
@@ -23,9 +23,9 @@ export function Trend({ v, className = "", plain }: { v: number | null; classNam
 }
 
 /** Plays per day as a small filled line, starting from zero. */
-export function Spark({ g, days = 30, className = "h-9 w-32", color = "var(--color-ink)" }: { g: Row; days?: number; className?: string; color?: string }) {
-  const id = useId(), v = (g.hist?.vals ?? []).slice(-days).flatMap((y, x) => (y == null ? [] : [[x, y]]));
-  if (v.length < 3) return <span className={`grid place-items-center text-sm text-soft ${className}`}>New</span>;
+export function Spark({ g, className = "h-9 w-32", color = "var(--color-ink)" }: { g: Row; className?: string; color?: string }) {
+  const id = useId(), v = spark(g);
+  if (v.length < 3) return <span className={`grid place-items-center text-sm text-soft ${className}`}>{g.pace.how === "old" ? "Not counted" : "New"}</span>;
   const max = Math.max(...v.map((p) => p[1])) || 1, a = v[0][0], end = v.at(-1)![0] - a || 1;
   const pts = v.map(([x, y]) => `${(((x - a) / end) * 100).toFixed(1)},${(29 - (y / max) * 27).toFixed(1)}`).join(" ");
   return (

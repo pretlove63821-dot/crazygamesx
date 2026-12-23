@@ -2,8 +2,8 @@
 import { motion } from "framer-motion";
 import { ExternalLink, X } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { RATE, RETURN_ALL, boost, date, daysOld, earns, epoch, full, k, pace, returns, usd, type Row } from "@/lib/metrics";
-import type { Extra, Live } from "@/lib/types";
+import { RATE, RETURN_ALL, boost, date, daysOld, earns, epoch, full, k, returns, usd, type Row } from "@/lib/metrics";
+import type { Extra, Game, Live } from "@/lib/types";
 import { Count, Cover, RateSlider, Trend, type Pick } from "./ui";
 
 function History({ g, money }: { g: Row; money: (plays: number) => string }) {
@@ -47,26 +47,30 @@ const small = (n: number) => (n < 1 ? `$${n.toFixed(2)}` : usd(n));
 const nice = (iso: string) => new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
 const ago = (days: number) => { const [n, unit] = days < 60 ? [days, "day"] : days < 730 ? [Math.round(days / 30.4), "month"] : [Math.floor(days / 365.25), "year"]; return n < 1 ? "today" : `${n} ${unit}${n === 1 ? "" : "s"} ago`; };
 
-type Props = { g: Row; rows: Row[]; day: number; live?: Live; rate: number; setRate: (n: number) => void; onPick: Pick; onClose: () => void };
+type Props = { row: Row; one: (g: Game) => Row; rows: Row[]; day: number; live?: Live; rate: number; setRate: (n: number) => void; onPick: Pick; onClose: () => void };
 
-export default function Detail({ g, rows, day, live, rate, setRate, onPick, onClose }: Props) {
+export default function Detail({ row, one, rows, day, live, rate, setRate, onPick, onClose }: Props) {
   const ref = useRef<HTMLDialogElement>(null), [extra, setExtra] = useState<Extra | null>(null);
+  // Games from the weekly list open with their last known numbers, then load today's numbers and every day so far.
+  const [fresh, setFresh] = useState<Row | null>(null), [loading, setLoading] = useState(!row.hist), g = fresh ?? row;
   useEffect(() => {
     const d = ref.current!; d.showModal(); document.documentElement.style.overflow = "hidden";
     return () => { document.documentElement.style.overflow = ""; };
   }, []);
   useEffect(() => {
     const stop = new AbortController();
-    fetch(`/api/game/${g.url.split("/").pop()}`, { signal: stop.signal }).then((r) => (r.ok ? r.json() : null)).then(setExtra, () => {});
+    const load = <T,>(url: string): Promise<T | null> => fetch(url, { signal: stop.signal }).then((r) => (r.ok ? r.json() : null));
+    load<Extra>(`/api/game/${row.url.split("/").pop()}`).then(setExtra, () => {});
+    if (!row.hist) load<Game>(`/api/stats/${row.slug}`).then((n) => { if (n) setFresh(one({ ...n, img: row.img })); setLoading(false); }, () => { if (!stop.signal.aborted) setLoading(false); });
     return () => stop.abort();
-  }, [g]);
+  }, [row, one]);
 
-  const p = pace(g, day), earn = (plays: number, r = rate) => earns(plays, g.genre, r);
+  const p = g.pace, earn = (plays: number, r = rate) => earns(plays, g.genre, r);
   const days = (g.hist?.vals ?? []).flatMap((v, i) => (v == null ? [] : [{ v, d: g.hist!.from + i }])), best = days.length > 6 ? days.reduce((a, b) => (b.v > a.v ? b : a)) : null;
-  const place = (list: Row[], by: (r: Row) => number) => { const at = [...list].sort((a, b) => by(b) - by(a)).indexOf(g) + 1; return at ? { at, of: list.length } : null; };
-  const played = rows.filter((r) => r.day1), today = place(played, (r) => r.day1!), type = place(played.filter((r) => r.genre === g.genre), (r) => r.day1!), money = place(rows.filter((r) => r.perDay > 0), (r) => earns(r.perDay, r.genre, rate));
-  const known = g.dev !== "Unknown developer", busy = (a: Row, b: Row) => b.perDay - a.perDay || b.plays - a.plays;
-  const same = known ? rows.filter((r) => r.dev === g.dev && r !== g).sort(busy).slice(0, 10) : [], like = rows.filter((r) => r.genre === g.genre && r !== g && !same.includes(r)).sort(busy).slice(0, 10);
+  const place = (list: Row[], by: (r: Row) => number) => { const mine = by(g), rest = list.filter((r) => r.slug !== g.slug && by(r) > 0); return mine > 0 ? { at: rest.filter((r) => by(r) > mine).length + 1, of: rest.length + 1 } : null; };
+  const last = (r: Row) => r.day1 ?? 0, today = place(rows, last), type = place(rows.filter((r) => r.genre === g.genre), last), money = place(rows, (r) => (r.pace.how === "old" ? 0 : earns(r.pace.perDay, r.genre, rate)));
+  const known = g.dev !== "Unknown developer", busy = (a: Row, b: Row) => b.perDay - a.perDay || b.plays - a.plays, other = (r: Row) => r.slug !== g.slug;
+  const same = known ? rows.filter((r) => r.dev === g.dev && other(r)).sort(busy).slice(0, 10) : [], like = rows.filter((r) => r.genre === g.genre && other(r) && !same.includes(r)).sort(busy).slice(0, 10);
   const ranks: Maybe<Fact>[] = [
     today && ["Most played today", `#${today.at}`, `of ${today.of}${g.move ? `, ${g.move > 0 ? "up" : "down"} ${Math.abs(g.move)}` : ""}`], type && [g.genre, `#${type.at}`, `of ${type.of}`], money && ["Highest earning", `#${money.at}`, `of ${money.of}`],
     g.top && ["CrazyGames’ top games", `#${g.top}`, "on their homepage"], g.back && ["“Can’t stop playing”", `#${g.back}`, "on their homepage"],
@@ -79,7 +83,7 @@ export default function Detail({ g, rows, day, live, rate, setRate, onPick, onCl
     none: "",
   }[p.how];
   const more = (title: string, list: Row[]) => list.length > 0 && (
-    <Part title={title}><ul className="scroll-x -mx-5 flex gap-3 px-5 sm:-mx-8 sm:px-8">{list.map((r) => { const m = earns(pace(r, day).perDay, r.genre, rate) * 30; return (
+    <Part title={title}><ul className="scroll-x -mx-5 flex gap-3 px-5 sm:-mx-8 sm:px-8">{list.map((r) => { const m = earns(r.pace.perDay, r.genre, rate) * 30; return (
       <li key={r.slug} className="w-40 shrink-0"><button onClick={() => onPick(r)} className="group block w-full text-left"><span className="block overflow-hidden rounded-2xl"><Cover g={r} w={320} className="aspect-video w-full transition-transform duration-500 group-hover:scale-110" /></span><span className="mt-2 block truncate font-bold">{r.name}</span><span className="block text-sm text-soft">{m ? `~${small(m)} a month` : "No play count yet"}</span></button></li>
     ); })}</ul></Part>
   );
@@ -113,14 +117,14 @@ export default function Detail({ g, rows, day, live, rate, setRate, onPick, onCl
 
           <Part title="Plays">
             <Facts items={[
-              g.day1 != null && ["Last day", full(g.day1)], g.week != null && ["Last 7 days", k(g.week)], g.month != null && ["Last 30 days", k(g.month)], g.plays > 0 && ["All time", k(g.plays)],
+              g.day1 != null && ["Last day", full(g.day1), g.seen < day ? date(g.seen) : undefined], g.week != null && ["Last 7 days", k(g.week)], g.month != null && ["Last 30 days", k(g.month)], g.plays > 0 && ["All time", k(g.plays)],
               p.perDay > 0 && ["Average day", k(p.perDay), { week: "last 7 days", old: "last known week", life: "since release", none: "" }[p.how]], g.growth != null && ["Week change", <Trend key="t" v={g.growth} />, "against the week before"],
               best && ["Best day", k(best.v), date(best.d)], live && ["Playing right now", full(live.now), "on every site"],
             ]} />
-            {days.length > 1 ? <div><p className="mb-3 font-semibold">Plays per day</p><History g={g} money={(n) => small(earn(n))} /></div> : <p className="text-soft">There are no daily numbers for this game yet, so there is no day by day graph.</p>}
+            {days.length > 1 ? <div><p className="mb-3 font-semibold">Plays per day</p><History g={g} money={(n) => small(earn(n))} /></div> : <p className="text-soft">{loading ? "Loading the day by day graph…" : g.line ? "The day by day graph could not be loaded. Close the game and open it again." : "There are no daily numbers for this game yet, so there is no day by day graph."}</p>}
           </Part>
 
-          {ranks.some(Boolean) && <Part title="Where it ranks" note={`Among the ${rows.length} games we follow.`}><Facts items={ranks} /></Part>}
+          {ranks.some(Boolean) && <Part title="Where it ranks" note={`Among the ${full(rows.length)} games we follow.`}><Facts items={ranks} /></Part>}
 
           <Part title="Players">
             <Facts items={[

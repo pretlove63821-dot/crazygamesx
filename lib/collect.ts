@@ -1,4 +1,5 @@
-import type { Dataset, Extra, Game, Hist, Live } from "./types";
+import { build, slim } from "./metrics";
+import type { Dataset, Extra, Game, Hist, Live, Part } from "./types";
 
 const AB = "https://gamestats.appbrain.com";
 const UA = "PlayTally/1.0 (daily game stats page)";
@@ -86,9 +87,46 @@ function pack(pts: [number, number][]): Hist {
   return { from, vals: Array.from({ length: to - from + 1 }, (_, i) => m.get(from + i) ?? null) };
 }
 
+/** CrazyGames' own cover for every game, from its public sitemap. Without it a few covers come from other sites, which is fine. */
+async function covers() {
+  const xml = await get("https://www.crazygames.com/sitemap").catch(() => "");
+  return new Map([...xml.matchAll(/<loc>(https:\/\/www\.crazygames\.com\/game\/[^<]+)<\/loc>(?:(?!<\/url>)[\s\S])*?<image:loc>(https:\/\/imgs\.crazygames\.com\/[^<?]+)/g)].map((m) => [m[1], m[2]]));
+}
+
+export const PARTS = 7;
+/** Which day of the week a game belongs to. */
+export const partOf = (slug: string) => [...slug].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 99991, 7) % PARTS;
+
+/** Every CrazyGames game the source knows. */
+async function everySlug() {
+  const page = (n: number) => get(`${AB}/games?portal=crazygames${n > 1 ? `&page=${n}` : ""}`, 3);
+  const first = await page(1), count = num(text(first).match(/All games on CrazyGames ([\d,]+) games/)?.[1]), per = slugs(first).length;
+  if (count < 1000 || per < 20) throw new Error("AppBrain game list changed");
+  const rest = await pool(Array.from({ length: Math.ceil(count / per) - 1 }, (_, i) => i + 2), 6, async (n) => slugs(await page(n)));
+  const all = [...new Set([...slugs(first), ...rest.flatMap((s) => s ?? [])])];
+  if (all.length < count * 0.95) throw new Error(`Only ${all.length} of ${count} games were listed`);
+  return all;
+}
+
+export function summarise(games: Game[], art: Map<string, string>): Part {
+  const last = Math.max(...games.flatMap((g) => (g.hist ? [g.hist.from + g.hist.vals.length - 1] : []))), { rows, day } = build({ games, day: last });
+  return { day, games: rows.map((r) => slim({ ...r, img: art.get(r.url) ?? r.img })) };
+}
+
+/** Reads one seventh of all games, so the whole site is read once a week without rushing the source. */
+export async function collectPart(part: number): Promise<Part> {
+  const [all, art] = await Promise.all([everySlug(), covers()]), want = all.filter((s) => partOf(s) === part);
+  const games = (await pool(want, 6, collectGame)).flatMap((g) => g ?? []);
+  if (games.length < want.length * 0.9) throw new Error(`Only ${games.length} of ${want.length} games could be read`);
+  return summarise(games, art);
+}
+
+export const collectGame = async (slug: string) => parseGame(slug, await get(`${AB}/games/${slug}`));
+
 export async function collect(): Promise<Dataset> {
   const list = (q: string) => get(`${AB}/games?portal=crazygames${q}`).then(slugs);
-  const [home, ...lists] = await Promise.all([
+  const [art, home, ...lists] = await Promise.all([
+    covers(),
     get(`${AB}/portals/crazygames`), list(""), list("&page=2"), list("&page=3"), list("&sort=rising"), list("&sort=rising&page=2"),
   ]);
   const { sections, portal } = parsePortal(home);
@@ -96,16 +134,11 @@ export async function collect(): Promise<Dataset> {
   const top = find("top games"), back = find("stop playing");
   const want = [...new Set([...top, ...back, ...lists.flat(), ...sections.flatMap((s) => s.slugs)])].slice(0, MAX_GAMES);
 
-  const got = await pool(want, 6, async (s) => parseGame(s, await get(`${AB}/games/${s}`)));
+  const got = await pool(want, 6, collectGame);
   const games = got.flatMap((g) => {
     if (!g) return [];
     const rank = (l: string[]) => (l.includes(g.slug) ? l.indexOf(g.slug) + 1 : null);
-    return [{ ...g, top: g.top ?? rank(top), back: g.back ?? rank(back) }];
-  });
-  // Some covers come from other sites. Swap in the CrazyGames one.
-  await pool(games.filter((g) => !g.img.startsWith("https://imgs.crazygames.com/")), 6, async (g) => {
-    const m = (await get(g.url, 3)).match(/"cover":"([\w./-]+)"/);
-    if (m) g.img = "https://imgs.crazygames.com/" + m[1];
+    return [{ ...g, img: art.get(g.url) ?? g.img, top: g.top ?? rank(top), back: g.back ?? rank(back) }];
   });
   const withHist = games.filter((g) => g.hist);
   if (games.length < want.length * 0.6 || withHist.length < 100) throw new Error(`Only ${games.length} of ${want.length} games could be read`);

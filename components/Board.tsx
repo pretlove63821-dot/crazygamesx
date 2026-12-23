@@ -2,44 +2,46 @@
 import { motion } from "framer-motion";
 import { ArrowDown, ArrowUp, Search } from "lucide-react";
 import { useMemo, useState } from "react";
-import { earns, k, pct, usd, type Row } from "@/lib/metrics";
+import { earns, full, k, pct, usd, type Row } from "@/lib/metrics";
 import { Cover, Spark, Title, Trend, type Pick } from "./ui";
 
 const TABS = [
   ["day1", "Last day", "Plays in the last day"], ["week", "7 days", "Plays in the last 7 days"], ["month", "30 days", "Plays in the last 30 days"],
   ["plays", "All time", "Plays since release"], ["growth", "Growing fastest", "Last 7 days against the 7 before, for games with 2,000+ plays a day"],
-  ["earn", "Best earning", "Estimated developer earnings per month"], ["rating", "Best rated", "Share of likes, for games with 10,000+ votes"],
+  ["earn", "Best earning", "Estimated earnings per month. Games without daily counts use their average since release"], ["rating", "Best rated", "Share of likes, for games with 10,000+ votes"],
 ] as const;
 const STEP = 12;
 type Key = (typeof TABS)[number][0];
 
-export default function Board({ rows, rate, onPick }: { rows: Row[]; rate: number; onPick: Pick }) {
+export default function Board({ rows, loading, rate, onPick }: { rows: Row[]; loading: boolean; rate: number; onPick: Pick }) {
   const [key, setKey] = useState<Key>("day1"), [q, setQ] = useState(""), [genre, setGenre] = useState(""), [show, setShow] = useState(STEP);
   const genres = useMemo(() => [...new Set(rows.map((r) => r.genre))].sort(), [rows]);
   const list = useMemo(() => {
-    const value = (r: Row) => (key === "earn" ? earns(r.perDay, r.genre, rate) : key === "growth" ? (r.perDay < 2000 ? null : r.growth) : key === "rating" ? (r.votes < 1e4 ? null : r.rating + r.votes / 1e10) : r[key]);
+    const value = (r: Row) => (key === "earn" ? (r.pace.how === "old" ? null : earns(r.pace.perDay, r.genre, rate)) : key === "growth" ? (r.perDay < 2000 ? null : r.growth) : key === "rating" ? (r.votes < 1e4 ? null : r.rating + r.votes / 1e10) : r[key]);
     const wanted = (r: Row) => (!genre || r.genre === genre) && (r.name + " " + r.dev).toLowerCase().includes(q.trim().toLowerCase());
     const found = rows.flatMap((r) => { const v = value(r); return v == null || !(key === "growth" || v > 0) ? [] : [{ r, v }]; })
       .sort((a, b) => b.v - a.v).map((x, i) => ({ ...x, place: i + 1 }))
       .filter(({ r }) => wanted(r));
     // A search also finds games that have no number for this list. They come last, without a place.
-    const rest = q.trim() ? rows.filter((r) => wanted(r) && !found.some((x) => x.r === r)).sort((a, b) => b.plays - a.plays).map((r) => ({ r, v: 0, place: 0 })) : [];
-    return [...found, ...rest];
+    const have = new Set(found.map((x) => x.r)), rest = q.trim() ? rows.filter((r) => wanted(r) && !have.has(r)).sort((a, b) => b.plays - a.plays).map((r) => ({ r, v: 0, place: 0 })) : [];
+    // The game you typed comes first, then names that start with it, then the rest in their usual order.
+    const typed = q.trim().toLowerCase(), near = (r: Row) => { const n = r.name.toLowerCase(); return n === typed ? 0 : n.startsWith(typed) ? 1 : 2; };
+    return typed ? [...found, ...rest].sort((a, b) => near(a.r) - near(b.r)) : found;
   }, [rows, key, q, genre, rate]);
-  const tab = TABS.find((t) => t[0] === key)!, max = Math.max(...list.map((x) => x.v), 1e-9);
-  const main = (r: Row) => (key === "growth" ? pct(r.growth) : key === "earn" ? (r.perDay ? `~${usd(earns(r.perDay, r.genre, rate) * 30)}` : "–") : key === "rating" ? `${r.rating}%` : k(r[key]));
+  const tab = TABS.find((t) => t[0] === key)!, max = list.reduce((m, x) => Math.max(m, x.v), 1e-9), money = (r: Row, days = 1) => (r.pace.perDay ? `~${usd(earns(r.pace.perDay, r.genre, rate) * days)}` : "–");
+  const main = (r: Row) => (key === "growth" ? pct(r.growth) : key === "earn" ? money(r, 30) : key === "rating" ? `${r.rating}%` : k(r[key]));
   // The one column that would repeat the headline number shows the last day instead.
   const side: [string, string, (r: Row) => React.ReactNode][] = [
     key === "growth" ? ["Last day", "w-24", (r) => k(r.day1)] : ["Week", "w-24", (r) => <Trend v={r.growth} />],
     key === "rating" ? ["Last day", "w-16", (r) => k(r.day1)] : ["Likes", "w-16", (r) => (r.rating ? `${r.rating}%` : "–")],
     key === "plays" ? ["Last day", "w-20", (r) => k(r.day1)] : ["All time", "w-20", (r) => k(r.plays)],
-    key === "earn" ? ["Last day", "w-20", (r) => k(r.day1)] : ["Est. a day", "w-20", (r) => (r.perDay ? `~${usd(earns(r.perDay, r.genre, rate))}` : "–")],
+    key === "earn" ? ["Last day", "w-20", (r) => k(r.day1)] : ["Est. a day", "w-20", (r) => money(r)],
   ];
   const field = "min-h-12 rounded-full bg-panel px-5 text-base";
 
   return (
     <section id="board" className="wrap py-16 lg:py-24">
-      <Title>The full ranking</Title>
+      <Title note={loading ? "Loading all the games…" : `${full(rows.length)} CrazyGames games. The busiest are counted every day, the rest at least once a week.`}>The full ranking</Title>
       <div role="group" aria-label="Rank by" className="scroll-x -mx-4 mt-7 flex gap-1.5 px-4 sm:mx-0 sm:flex-wrap sm:px-0">
         {TABS.map(([id, label]) => (
           <button key={id} aria-pressed={key === id} onClick={() => { setKey(id); setShow(STEP); }} className={`relative min-h-12 shrink-0 rounded-full px-5 font-bold ${key === id ? "text-black" : "bg-panel hover:bg-line"}`}>
@@ -48,8 +50,8 @@ export default function Board({ rows, rate, onPick }: { rows: Row[]; rate: numbe
         ))}
       </div>
       <div className="mt-3 flex flex-wrap items-center gap-2">
-        <label className={`${field} flex w-full items-center gap-2.5 focus-within:outline-3 focus-within:outline-lemon sm:w-80`}><Search size={18} className="shrink-0 text-soft" aria-hidden /><input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Find a game or developer" aria-label="Find a game or developer" className="w-full min-w-0 bg-transparent outline-none placeholder:text-soft" /></label>
-        <select value={genre} onChange={(e) => setGenre(e.target.value)} aria-label="Type of game" className={`${field} w-full sm:w-auto`}><option value="">All types</option>{genres.map((g) => <option key={g}>{g}</option>)}</select>
+        <label className={`${field} flex w-full items-center gap-2.5 focus-within:outline-3 focus-within:outline-lemon sm:w-80`}><Search size={18} className="shrink-0 text-soft" aria-hidden /><input value={q} onChange={(e) => { setQ(e.target.value); setShow(STEP); }} placeholder="Find a game or developer" aria-label="Find a game or developer" className="w-full min-w-0 bg-transparent outline-none placeholder:text-soft" /></label>
+        <select value={genre} onChange={(e) => { setGenre(e.target.value); setShow(STEP); }} aria-label="Type of game" className={`${field} w-full sm:w-auto`}><option value="">All types</option>{genres.map((g) => <option key={g}>{g}</option>)}</select>
         <p className="mt-1 text-soft sm:ml-3 sm:mt-0">{tab[2]}</p>
       </div>
       <div aria-hidden className="mb-2 mt-8 hidden items-center gap-5 pr-6 text-right text-sm text-soft lg:flex">
@@ -78,8 +80,8 @@ export default function Board({ rows, rate, onPick }: { rows: Row[]; rate: numbe
           </motion.li>
         ))}
       </ol>
-      {!list.length && <p className="mt-4 rounded-2xl bg-panel p-6">No game matches. Try a shorter name or pick “All types”.</p>}
-      {list.length > show && <button onClick={() => setShow(show + 40)} className="mt-4 min-h-14 w-full rounded-2xl bg-panel text-lg font-bold hover:bg-line">Show more ({list.length - show} left)</button>}
+      {!list.length && <p className="mt-4 rounded-2xl bg-panel p-6">{loading ? "Still loading the rest of the games. One moment…" : "No game matches. Try a shorter name or pick “All types”."}</p>}
+      {list.length > show && <button onClick={() => setShow(show + Math.min(200, Math.max(40, show)))} className="mt-4 min-h-14 w-full rounded-2xl bg-panel text-lg font-bold hover:bg-line">Show more ({full(list.length - show)} left)</button>}
     </section>
   );
 }

@@ -1,1 +1,1 @@
-{ "crons": [{ "path": "/", "schedule": "0 6 * * *" }] }
+{ "crons": [{ "path": "/", "schedule": "0 6 * * *" }, { "path": "/api/update", "schedule": "20 6 * * *" }] }
