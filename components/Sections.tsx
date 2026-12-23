@@ -1,7 +1,7 @@
 "use client";
 import { motion, useScroll, useTransform } from "framer-motion";
 import { Handshake, Megaphone, Play, Wallet } from "lucide-react";
-import { useMemo, useRef, useState, type ReactNode } from "react";
+import { useDeferredValue, useMemo, useRef, useState, type ReactNode } from "react";
 import { RETURN, RETURN_ALL, adsPerPlay, earns, full, k, launches, daysOld, pct, usd, type Age, type Row } from "@/lib/metrics";
 import type { Live } from "@/lib/types";
 import { Bars, Block, Count, Cover, RateSlider, Tilt, Title, type Pick } from "./ui";
@@ -93,7 +93,7 @@ export function ComeBack({ rows, day, online, onPick }: { rows: Row[]; day: numb
 export function Earnings({ rows, rate, setRate, onPick }: { rows: Row[]; rate: number; setRate: (n: number) => void; onPick: Pick }) {
   const list = useMemo(() => rows.filter((g) => g.pace.how === "week").sort((a, b) => b.perDay - a.perDay), [rows]);
   const [slug, setSlug] = useState(list[0].slug), g = list.find((x) => x.slug === slug) ?? list[0];
-  const best = list.map((x) => ({ x, v: earns(x.perDay, x.genre, rate) * 30 })).sort((a, b) => b.v - a.v).slice(0, 10);
+  const calm = useDeferredValue(rate), best = useMemo(() => list.map((x) => ({ x, v: earns(x.perDay, x.genre, calm) * 30 })).sort((a, b) => b.v - a.v).slice(0, 10), [list, calm]);
   const ads = adsPerPlay(g.genre), dev = earns(g.perDay, g.genre, rate);
   const steps = [
     { Icon: Play, t: "Plays a day", v: <Count to={g.perDay} show={k} />, n: "average of the last 7 days" },

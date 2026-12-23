@@ -1,7 +1,7 @@
 "use client";
 import { motion } from "framer-motion";
 import { ArrowDown, ArrowUp, Search } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useDeferredValue, useMemo, useState } from "react";
 import { earns, full, k, pct, usd, type Row } from "@/lib/metrics";
 import { Cover, Spark, Title, Trend, type Pick } from "./ui";
 
@@ -14,20 +14,20 @@ const STEP = 12;
 type Key = (typeof TABS)[number][0];
 
 export default function Board({ rows, loading, rate, onPick }: { rows: Row[]; loading: boolean; rate: number; onPick: Pick }) {
-  const [key, setKey] = useState<Key>("day1"), [q, setQ] = useState(""), [genre, setGenre] = useState(""), [show, setShow] = useState(STEP);
+  const [key, setKey] = useState<Key>("day1"), [q, setQ] = useState(""), [genre, setGenre] = useState(""), [show, setShow] = useState(STEP), find = useDeferredValue(q.trim().toLowerCase());
   const genres = useMemo(() => [...new Set(rows.map((r) => r.genre))].sort(), [rows]);
   const list = useMemo(() => {
     const value = (r: Row) => (key === "earn" ? (r.pace.how === "old" ? null : earns(r.pace.perDay, r.genre, rate)) : key === "growth" ? (r.perDay < 2000 ? null : r.growth) : key === "rating" ? (r.votes < 1e4 ? null : r.rating + r.votes / 1e10) : r[key]);
-    const wanted = (r: Row) => (!genre || r.genre === genre) && (r.name + " " + r.dev).toLowerCase().includes(q.trim().toLowerCase());
+    const wanted = (r: Row) => (!genre || r.genre === genre) && (r.name + " " + r.dev).toLowerCase().includes(find);
     const found = rows.flatMap((r) => { const v = value(r); return v == null || !(key === "growth" || v > 0) ? [] : [{ r, v }]; })
       .sort((a, b) => b.v - a.v).map((x, i) => ({ ...x, place: i + 1 }))
       .filter(({ r }) => wanted(r));
     // A search also finds games that have no number for this list. They come last, without a place.
-    const have = new Set(found.map((x) => x.r)), rest = q.trim() ? rows.filter((r) => wanted(r) && !have.has(r)).sort((a, b) => b.plays - a.plays).map((r) => ({ r, v: 0, place: 0 })) : [];
+    const have = new Set(found.map((x) => x.r)), rest = find ? rows.filter((r) => wanted(r) && !have.has(r)).sort((a, b) => b.plays - a.plays).map((r) => ({ r, v: 0, place: 0 })) : [];
     // The game you typed comes first, then names that start with it, then the rest in their usual order.
-    const typed = q.trim().toLowerCase(), near = (r: Row) => { const n = r.name.toLowerCase(); return n === typed ? 0 : n.startsWith(typed) ? 1 : 2; };
-    return typed ? [...found, ...rest].sort((a, b) => near(a.r) - near(b.r)) : found;
-  }, [rows, key, q, genre, rate]);
+    const near = (r: Row) => { const n = r.name.toLowerCase(); return n === find ? 0 : n.startsWith(find) ? 1 : 2; };
+    return find ? [...found, ...rest].sort((a, b) => near(a.r) - near(b.r)) : found;
+  }, [rows, key, find, genre, rate]);
   const tab = TABS.find((t) => t[0] === key)!, max = list.reduce((m, x) => Math.max(m, x.v), 1e-9), money = (r: Row, days = 1) => (r.pace.perDay ? `~${usd(earns(r.pace.perDay, r.genre, rate) * days)}` : "–");
   const main = (r: Row) => (key === "growth" ? pct(r.growth) : key === "earn" ? money(r, 30) : key === "rating" ? `${r.rating}%` : k(r[key]));
   // The one column that would repeat the headline number shows the last day instead.
