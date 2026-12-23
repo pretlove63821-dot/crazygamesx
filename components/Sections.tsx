@@ -2,7 +2,7 @@
 import { motion, useScroll, useTransform } from "framer-motion";
 import { Handshake, Megaphone, Play, Wallet } from "lucide-react";
 import { useMemo, useRef, useState, type ReactNode } from "react";
-import { RETURN, RETURN_ALL, adsPerPlay, earns, full, k, launches, pct, sinceLaunch, usd, type Age, type Row } from "@/lib/metrics";
+import { RETURN, RETURN_ALL, adsPerPlay, earns, full, k, launches, daysOld, pct, usd, type Age, type Row } from "@/lib/metrics";
 import type { Live } from "@/lib/types";
 import { Bars, Block, Count, Cover, RateSlider, Tilt, Title, type Pick } from "./ui";
 
@@ -152,10 +152,10 @@ export function Growth({ rows, day, rate, onPick }: { rows: Row[]; day: number; 
             <button onClick={() => onPick(first.g)} className="group relative block aspect-[4/3] h-full w-full overflow-hidden rounded-3xl text-left text-white lg:aspect-auto">
               <Cover g={first.g} w={1100} className="absolute inset-0 h-full w-full transition-transform duration-500 group-hover:scale-105" />
               <span className="absolute inset-0 bg-[linear-gradient(0deg,rgb(0_0_0/.95)_6%,rgb(0_0_0/.7)_38%,transparent_75%)]" />
-              <span className="absolute inset-x-0 bottom-0 p-5 sm:p-7"><span className="num money block text-6xl sm:text-8xl">{usd(first.made)}</span><span className="block text-lg font-bold sm:text-2xl">{first.g.name}</span><span className="block opacity-90">Made {sinceLaunch(first)}, about {usd(first.speed)} a day from {k(first.g.plays)} plays</span></span>
+              <span className="absolute inset-x-0 bottom-0 p-5 sm:p-7"><span className="num money block text-6xl sm:text-8xl">{usd(first.made)}</span><span className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-lg font-bold sm:text-2xl">{first.g.name}<span className="rounded-full bg-sky px-3 py-0.5 text-base text-black sm:text-lg">{daysOld(first.g.released!, day)}</span></span><span className="mt-1 block opacity-90">About {usd(first.speed)} a day from {k(first.g.plays)} plays</span></span>
             </button>
           </Tilt>
-          <Bars onPick={onPick} top={first.speed} rows={rest.map((l) => ({ key: l.g.slug, label: l.g.name, value: l.speed, show: `${usd(l.speed)} a day`, note: `${usd(l.made)} ${sinceLaunch(l)}`, g: l.g }))} />
+          <Bars onPick={onPick} top={first.speed} rows={rest.map((l) => ({ key: l.g.slug, label: l.g.name, sub: daysOld(l.g.released!, day), value: l.speed, show: `${usd(l.speed)} a day`, note: `${usd(l.made)} so far`, g: l.g }))} />
         </motion.div>
       ) : <p className="mt-7 rounded-2xl bg-black/10 p-6 font-medium">No game we follow launched in this time. Pick another one above.</p>}
     </div></Block>

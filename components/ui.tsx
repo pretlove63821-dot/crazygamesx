@@ -92,7 +92,7 @@ export function Count({ to, show }: { to: number; show: (n: number) => string })
   return <span ref={ref}>{show(to)}</span>;
 }
 
-export type Bar = { key: string; label: string; value: number; show: string; note?: string; g?: Row };
+export type Bar = { key: string; label: string; sub?: string; value: number; show: string; note?: string; g?: Row };
 
 /** A list where each row is its own bar, measured against the biggest, or against `top` if that is bigger. On colour blocks the bars turn white, through `--bar`. */
 export function Bars({ rows, onPick, top = 0, className = "" }: { rows: Bar[]; onPick?: Pick; top?: number; className?: string }) {
@@ -104,7 +104,7 @@ export function Bars({ rows, onPick, top = 0, className = "" }: { rows: Bar[]; o
           <>
             <span aria-hidden className={`absolute inset-y-0 right-0 ${g ? "left-[4.9rem]" : "left-0"}`}><motion.span initial={{ scaleX: 0 }} whileInView={{ scaleX: 1 }} viewport={{ once: true }} transition={{ duration: 0.8, ease: [0.16, 1, 0.3, 1] }} style={{ width: `${(r.value / max) * 100}%` }} className="absolute inset-y-0 left-0 origin-left bg-[var(--bar,#505050)]" /></span>
             {g && <Cover g={g} w={160} className="relative aspect-video w-[4.9rem] shrink-0 self-stretch" />}
-            <span className={`relative min-w-0 flex-1 truncate font-semibold ${g ? "" : "pl-4"}`}>{r.label}</span>
+            <span className={`relative min-w-0 flex-1 font-semibold ${g ? "" : "pl-4"}`}><span className="block truncate leading-tight">{r.label}</span>{r.sub && <span className="block truncate text-sm font-medium leading-tight opacity-80">{r.sub}</span>}</span>
             <span className="relative shrink-0 text-right leading-tight sm:flex sm:items-baseline sm:gap-2.5"><span className="block text-lg font-bold sm:order-2">{r.show}</span>{r.note && <span className="block text-xs opacity-75 sm:text-sm">{r.note}</span>}</span>
           </>
         );

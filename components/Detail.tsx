@@ -2,7 +2,7 @@
 import { motion } from "framer-motion";
 import { ExternalLink, X } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { RATE, RETURN_ALL, boost, date, earns, epoch, full, k, pace, returns, usd, type Row } from "@/lib/metrics";
+import { RATE, RETURN_ALL, boost, date, daysOld, earns, epoch, full, k, pace, returns, usd, type Row } from "@/lib/metrics";
 import type { Extra, Live } from "@/lib/types";
 import { Count, Cover, RateSlider, Trend, type Pick } from "./ui";
 
@@ -71,7 +71,7 @@ export default function Detail({ g, rows, day, live, rate, setRate, onPick, onCl
     today && ["Most played today", `#${today.at}`, `of ${today.of}${g.move ? `, ${g.move > 0 ? "up" : "down"} ${Math.abs(g.move)}` : ""}`], type && [g.genre, `#${type.at}`, `of ${type.of}`], money && ["Highest earning", `#${money.at}`, `of ${money.of}`],
     g.top && ["CrazyGames’ top games", `#${g.top}`, "on their homepage"], g.back && ["“Can’t stop playing”", `#${g.back}`, "on their homepage"],
   ];
-  const times = boost(g.genre), back = returns(g.genre), about = extra?.about || g.about;
+  const age = g.released ? day - epoch(g.released) : 0, times = boost(g.genre), back = returns(g.genre), about = extra?.about || g.about;
   const how = {
     week: `Based on ${k(p.perDay)} plays a day, the average of the last 7 days.`,
     old: `The tracker last counted this game on ${date(p.day ?? day)}, so this uses its last known week: ${k(p.perDay)} plays a day.`,
@@ -136,7 +136,7 @@ export default function Detail({ g, rows, day, live, rate, setRate, onPick, onCl
               {extra?.stores.map((s) => <a key={s.name} href={s.url} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-13 items-center gap-2 rounded-full bg-panel px-6 font-bold hover:bg-line">{s.name}<ExternalLink size={18} aria-hidden /></a>)}
             </div>
             <Facts items={[
-              g.released && (g.released.length === 4 ? ["Released", g.released] : ["Released", nice(g.released), ago(day - epoch(g.released))]), extra?.updated && ["Last updated", nice(extra.updated), ago(day - epoch(extra.updated))],
+              g.released && (g.released.length === 4 ? ["Released", g.released, daysOld(g.released, day)] : ["Released", nice(g.released), `${age < 60 ? "" : `${ago(age)}, `}${daysOld(g.released, day)}`]), extra?.updated && ["Last updated", nice(extra.updated), ago(day - epoch(extra.updated))],
               extra && ["Works on phones", extra.ios || extra.android ? "Yes" : "No", extra.ios && extra.android ? "iPhone and Android" : extra.ios ? "iPhone only" : extra.android ? "Android only" : "computer only"],
               extra && ["Sells things inside", extra.shop ? "Yes" : "No"], extra && ["Leaderboard", extra.board ? "Yes" : "No"], extra?.tech && ["Made with", extra.tech],
             ]} />

@@ -114,9 +114,9 @@ export function launches(rows: Row[], day: number, rate: number) {
   return out;
 }
 
-/** "in 19 days", "in 3 months". Some games only list a launch year, so those say "since 2023". */
-export function sinceLaunch({ g, days }: Launch) {
-  if (g.released!.length === 4) return `since ${g.released}`;
-  const [n, unit] = days < 31 ? [days, "day"] : days < 365 ? [Math.max(1, Math.round(days / 30.4)), "month"] : [Math.max(1, Math.floor(days / 365.25)), "year"];
-  return `in ${n} ${unit}${n === 1 ? "" : "s"}`;
+/** "89 days old". A game that only lists a launch year gets the age it has at least, like "1,088+ days old". */
+export function daysOld(released: string, day: number) {
+  const year = released.length === 4, n = day - epoch(year ? `${released}-12-31` : released);
+  if (n < 1) return year ? `launched in ${released}` : "launched today";
+  return `${full(n)}${year ? "+" : ""} ${n === 1 && !year ? "day" : "days"} old`;
 }
