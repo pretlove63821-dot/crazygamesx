@@ -77,7 +77,7 @@ export function Earnings({ rows, rate, setRate, onPick }: { rows: Row[]; rate: n
   const [slug, setSlug] = useState(list[0].slug), g = list.find((x) => x.slug === slug) ?? list[0];
   const best = [...list].map((x) => ({ x, v: earns(x.perDay, x.genre, rate) * 30 })).sort((a, b) => b.v - a.v).slice(0, 10);
   const ads = adsPerPlay(g.genre), dev = earns(g.perDay, g.genre, rate);
-  const steps = [["Plays a day", k(g.perDay), "average of the last 7 days"], ["Ads shown", k(g.perDay * ads), `about ${ads} per play for this type`], ["CrazyGames’ share", "Private", "developers report 40 to 60%"], ["Developer gets", `~${usd(dev)} a day`, `about ${usd(dev * 365)} a year`]];
+  const steps = [["Plays a day", k(g.perDay), "average of the last 7 days"], ["Ads shown", k(g.perDay * ads), `about ${ads} per play for this type`], ["CrazyGames’ share", "Private", "developers report keeping 40 to 60%"], ["Developer gets", `~${usd(dev)} a day`, `about ${usd(dev * 365)} a year`]];
   return (
     <section id="earnings" className="bg-deep py-20"><div className="wrap">
       <h2>What each game might earn</h2>
