@@ -1,18 +1,20 @@
 "use client";
+import { motion } from "framer-motion";
 import { ArrowDown, ArrowUp, Search } from "lucide-react";
 import { useMemo, useState } from "react";
-import { earns, k, usd, type Row } from "@/lib/metrics";
-import { Cover, Spark, Trend, type Pick } from "./ui";
+import { earns, k, pct, usd, type Row } from "@/lib/metrics";
+import { Cover, Spark, Title, Trend, type Pick } from "./ui";
 
 const TABS = [
   ["day1", "Last day", "Plays in the last day"], ["week", "7 days", "Plays in the last 7 days"], ["month", "30 days", "Plays in the last 30 days"],
   ["plays", "All time", "Plays since release"], ["growth", "Growing fastest", "Last 7 days against the 7 before, for games with 2,000+ plays a day"],
-  ["earn", "Best earning", "Estimated developer earnings per day"], ["rating", "Best rated", "Share of likes, for games with 10,000+ votes"],
+  ["earn", "Best earning", "Estimated developer earnings per month"], ["rating", "Best rated", "Share of likes, for games with 10,000+ votes"],
 ] as const;
+const STEP = 12;
 type Key = (typeof TABS)[number][0];
 
 export default function Board({ rows, rate, onPick }: { rows: Row[]; rate: number; onPick: Pick }) {
-  const [key, setKey] = useState<Key>("day1"), [q, setQ] = useState(""), [genre, setGenre] = useState(""), [show, setShow] = useState(25);
+  const [key, setKey] = useState<Key>("day1"), [q, setQ] = useState(""), [genre, setGenre] = useState(""), [show, setShow] = useState(STEP);
   const genres = useMemo(() => [...new Set(rows.map((r) => r.genre))].sort(), [rows]);
   const list = useMemo(() => {
     const value = (r: Row) => (key === "earn" ? earns(r.perDay, r.genre, rate) : key === "growth" ? (r.perDay < 2000 ? null : r.growth) : key === "rating" ? (r.votes < 1e4 ? null : r.rating + r.votes / 1e10) : r[key]);
@@ -20,55 +22,60 @@ export default function Board({ rows, rate, onPick }: { rows: Row[]; rate: numbe
       .sort((a, b) => b.v - a.v).map((x, i) => ({ ...x, place: i + 1 }))
       .filter(({ r }) => (!genre || r.genre === genre) && (r.name + " " + r.dev).toLowerCase().includes(q.trim().toLowerCase()));
   }, [rows, key, q, genre, rate]);
-  const tab = TABS.find((t) => t[0] === key)!, head = key === "day1" || key === "rating" ? "Last day" : key === "growth" ? "Week change" : key === "earn" ? "Est. a month" : tab[1];
-  const main = (r: Row) => (key === "growth" ? <Trend v={r.growth} /> : key === "earn" ? `~${usd(earns(r.perDay, r.genre, rate) * 30)}` : k(key === "rating" ? r.day1 : r[key]));
-  const field = "min-h-11 rounded-full border-2 border-line bg-deep px-4 text-base";
+  const tab = TABS.find((t) => t[0] === key)!, max = Math.max(...list.map((x) => x.v), 1e-9);
+  const main = (r: Row) => (key === "growth" ? pct(r.growth) : key === "earn" ? `~${usd(earns(r.perDay, r.genre, rate) * 30)}` : key === "rating" ? `${r.rating}%` : k(r[key]));
+  // The one column that would repeat the headline number shows the last day instead.
+  const side: [string, string, (r: Row) => React.ReactNode][] = [
+    key === "growth" ? ["Last day", "w-24", (r) => k(r.day1)] : ["Week", "w-24", (r) => <Trend v={r.growth} />],
+    key === "rating" ? ["Last day", "w-16", (r) => k(r.day1)] : ["Likes", "w-16", (r) => (r.rating ? `${r.rating}%` : "–")],
+    key === "plays" ? ["Last day", "w-20", (r) => k(r.day1)] : ["All time", "w-20", (r) => k(r.plays)],
+    key === "earn" ? ["Last day", "w-20", (r) => k(r.day1)] : ["Est. a day", "w-20", (r) => (r.perDay ? `~${usd(earns(r.perDay, r.genre, rate))}` : "–")],
+  ];
+  const field = "min-h-12 rounded-full bg-panel px-5 text-base";
 
   return (
-    <section id="board" className="wrap py-20">
-      <h2>The full ranking</h2>
-      <div role="group" aria-label="Rank by" className="mt-6 flex flex-wrap gap-2">
+    <section id="board" className="wrap py-16 lg:py-24">
+      <Title>The full ranking</Title>
+      <div role="group" aria-label="Rank by" className="scroll-x -mx-4 mt-7 flex gap-1.5 px-4 sm:mx-0 sm:flex-wrap sm:px-0">
         {TABS.map(([id, label]) => (
-          <button key={id} aria-pressed={key === id} onClick={() => { setKey(id); setShow(25); }} className={`min-h-11 rounded-full px-4 font-semibold ${key === id ? "bg-lemon text-deep" : "bg-panel hover:bg-line"}`}>{label}</button>
+          <button key={id} aria-pressed={key === id} onClick={() => { setKey(id); setShow(STEP); }} className={`relative min-h-12 shrink-0 rounded-full px-5 font-bold ${key === id ? "text-deep" : "bg-panel hover:bg-line"}`}>
+            {key === id && <motion.span layoutId="tab" className="absolute inset-0 rounded-full bg-lemon" transition={{ type: "spring", stiffness: 400, damping: 34 }} />}<span className="relative">{label}</span>
+          </button>
         ))}
       </div>
-      <div className="mt-4 flex flex-wrap items-center gap-3">
-        <label className={`${field} flex flex-1 items-center gap-2 sm:max-w-xs`}><Search size={18} className="text-soft" aria-hidden /><input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Find a game or developer" aria-label="Find a game or developer" className="w-full min-w-0 bg-transparent outline-none placeholder:text-soft" /></label>
-        <select value={genre} onChange={(e) => setGenre(e.target.value)} aria-label="Type of game" className={field}><option value="">All types</option>{genres.map((g) => <option key={g}>{g}</option>)}</select>
-        <p className="text-soft">{tab[2]}</p>
+      <div className="mt-3 flex flex-wrap items-center gap-2">
+        <label className={`${field} flex w-full items-center gap-2.5 focus-within:outline-3 focus-within:outline-lemon sm:w-80`}><Search size={18} className="shrink-0 text-soft" aria-hidden /><input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Find a game or developer" aria-label="Find a game or developer" className="w-full min-w-0 bg-transparent outline-none placeholder:text-soft" /></label>
+        <select value={genre} onChange={(e) => setGenre(e.target.value)} aria-label="Type of game" className={`${field} w-full sm:w-auto`}><option value="">All types</option>{genres.map((g) => <option key={g}>{g}</option>)}</select>
+        <p className="mt-1 text-soft sm:ml-3 sm:mt-0">{tab[2]}</p>
       </div>
-      <table className="mt-6 w-full border-separate border-spacing-y-1 text-left">
-        <thead className="text-sm text-soft"><tr>
-          <th className="w-10 pl-2 font-medium sm:w-16 sm:pl-4">#</th><th className="font-medium">Game</th>
-          <th className="px-2 text-right font-medium">{head}</th>
-          <th className="hidden px-3 text-right font-medium sm:table-cell">Week change</th>
-          <th className="hidden px-3 font-medium lg:table-cell">30 days</th>
-          <th className="hidden px-3 text-right font-medium md:table-cell">{key === "plays" ? "Last day" : "All time"}</th>
-          <th className={`px-3 text-right font-medium ${key === "rating" ? "" : "hidden lg:table-cell"}`}>Likes</th>
-          <th className="hidden pr-4 text-right font-medium sm:table-cell">Est. per day</th>
-        </tr></thead>
-        <tbody>
-          {list.slice(0, show).map(({ r, place }) => (
-            <tr key={r.slug} onClick={() => onPick(r)} className="cursor-pointer [&>td]:bg-panel hover:[&>td]:bg-line">
-              <td className="rounded-l-xl pl-2 sm:pl-4"><span className="font-display text-xl text-lemon">{place}</span>
-                {key === "day1" && !!r.move && <span className={`flex items-center text-xs font-semibold ${r.move > 0 ? "text-mint" : "text-coral"}`} title={`${r.move > 0 ? "Up" : "Down"} ${Math.abs(r.move)} since yesterday`}>{r.move > 0 ? <ArrowUp size={12} aria-label="Up" /> : <ArrowDown size={12} aria-label="Down" />}{Math.abs(r.move)}</span>}
-              </td>
-              <td className="w-full max-w-0 py-2 pr-2 sm:w-[34%]"><div className="flex items-center gap-3">
-                <Cover g={r} w={160} className="hidden aspect-video w-20 shrink-0 rounded-lg min-[420px]:block" />
-                <span className="min-w-0"><button onClick={(e) => { e.stopPropagation(); onPick(r); }} className="block max-w-full truncate font-bold hover:text-lemon">{r.name}</button><span className="block truncate text-sm text-soft">{r.dev}</span></span>
-              </div></td>
-              <td className="whitespace-nowrap px-2 text-right font-bold max-sm:pr-3">{main(r)}</td>
-              <td className="hidden px-3 text-right sm:table-cell"><Trend v={r.growth} /></td>
-              <td className="hidden px-3 lg:table-cell"><Spark g={r} /></td>
-              <td className="hidden px-3 text-right md:table-cell">{k(key === "plays" ? r.day1 : r.plays)}</td>
-              <td className={`px-3 text-right ${key === "rating" ? "" : "hidden lg:table-cell"}`}>{r.rating ? `${r.rating}%` : "–"}</td>
-              <td className="hidden rounded-r-xl pr-4 text-right sm:table-cell">{r.perDay ? `~${usd(earns(r.perDay, r.genre, rate))}` : "–"}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-      {!list.length && <p className="rounded-xl bg-panel p-6">No game matches. Try a shorter name or pick “All types”.</p>}
-      {list.length > show && <button onClick={() => setShow(show + 50)} className="mt-4 min-h-12 w-full rounded-xl border-2 border-line font-bold hover:border-lemon">Show 50 more of {list.length}</button>}
+      <div aria-hidden className="mb-2 mt-8 hidden items-center gap-5 pr-6 text-right text-sm text-soft lg:flex">
+        <span className="flex-1" /><span className="w-32 text-left">30 days</span>{side.map(([t, w]) => <span key={t} className={w}>{t}</span>)}<span className="w-28 font-semibold text-ink">{tab[1]}</span>
+      </div>
+      <ol className="mt-5 grid gap-1.5 lg:mt-0 lg:gap-2">
+        {list.slice(0, show).map(({ r, v, place }) => (
+          <motion.li key={r.slug} layout="position" transition={{ type: "spring", stiffness: 320, damping: 34 }}>
+            <button onClick={() => onPick(r)} className="group relative flex w-full items-center gap-3 overflow-hidden rounded-2xl bg-panel pr-3.5 text-left [--c:min(34%,10rem)] sm:gap-5 lg:pr-6 lg:[--c:11rem]">
+              <span aria-hidden className="absolute inset-y-0 left-[var(--c)] right-0"><span style={{ width: `${Math.max(0, (v / max) * 100)}%` }} className="fill absolute inset-y-0 left-0 opacity-75 transition-[width,opacity] duration-700 group-hover:opacity-100" /></span>
+              <span className="relative w-[var(--c)] shrink-0 self-stretch overflow-hidden">
+                <Cover g={r} w={360} className="aspect-video h-full w-full transition-transform duration-500 group-hover:scale-110" />
+                <span className={`num absolute bottom-0 left-0 rounded-tr-xl px-2.5 py-1 text-lg sm:text-2xl ${place < 4 ? "bg-lemon text-deep" : "bg-deep text-ink"}`}><span className="sr-only">Number </span>{place}</span>
+              </span>
+              <span className="relative min-w-0 flex-1 py-2.5">
+                <span className="line-clamp-2 font-bold leading-tight sm:text-xl">{r.name}</span>
+                <span className="mt-0.5 flex items-center gap-2 text-sm text-ink/70"><span className="truncate">{r.dev}</span>
+                  {key === "day1" && !!r.move && <span className={`inline-flex shrink-0 items-center font-semibold ${r.move > 0 ? "text-mint" : "text-coral"}`} title={`${r.move > 0 ? "Up" : "Down"} ${Math.abs(r.move)} since the day before`}>{r.move > 0 ? <ArrowUp size={14} aria-label="Up" /> : <ArrowDown size={14} aria-label="Down" />}{Math.abs(r.move)}</span>}
+                </span>
+              </span>
+              <span className="relative hidden lg:block"><Spark g={r} /></span>
+              {side.map(([t, w, show]) => <span key={t} className={`relative hidden text-right lg:block ${w}`}><span className="sr-only">{t}: </span>{show(r)}</span>)}
+              <span className="relative shrink-0 text-right lg:w-28"><span className="num block text-xl sm:text-3xl">{main(r)}</span>
+                <span className="text-sm lg:hidden">{key === "growth" || key === "rating" ? <span className="text-ink/70">{k(r.day1)} plays</span> : <Trend v={r.growth} />}</span></span>
+            </button>
+          </motion.li>
+        ))}
+      </ol>
+      {!list.length && <p className="mt-4 rounded-2xl bg-panel p-6">No game matches. Try a shorter name or pick “All types”.</p>}
+      {list.length > show && <button onClick={() => setShow(show + 40)} className="mt-4 min-h-14 w-full rounded-2xl bg-panel text-lg font-bold hover:bg-line">Show more ({list.length - show} left)</button>}
     </section>
   );
 }

@@ -1,90 +1,80 @@
 "use client";
-import { motion, useReducedMotion, useScroll, useSpring, useTransform } from "framer-motion";
+import { motion, useScroll, useTransform } from "framer-motion";
 import { ArrowDown } from "lucide-react";
-import { useRef, type PointerEvent } from "react";
-import { date, full, k, type Row } from "@/lib/metrics";
-import { Cover, Magnetic, type Pick } from "./ui";
+import { useRef } from "react";
+import { date, earns, full, k, usd, type Row } from "@/lib/metrics";
+import { Count, Cover, Letters, Magnetic, Spark, Tilt, Title, Trend, type Pick } from "./ui";
 
-function Letters({ text }: { text: string }) {
-  const still = useReducedMotion();
-  let i = 0;
+/** Today's busiest games on a moving, tilted wall. It swings flat as you scroll away. */
+function Wall({ games }: { games: Row[] }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const { scrollYProgress: p } = useScroll({ target: ref, offset: ["start start", "end start"] });
+  const rotateX = useTransform(p, [0, 1], [34, 8]), rotateZ = useTransform(p, [0, 1], [-9, 0]), y = useTransform(p, [0, 1], [0, 160]);
   return (
-    <h1 aria-label={text} className="sunset text-[clamp(2.6rem,6.4vw,5.6rem)]">
-      {text.split(" ").map((word, w) => (
-        <span key={w} aria-hidden className="inline-block whitespace-nowrap pr-[0.24em]">
-          {[...word].map((c) => (
-            <motion.span key={i} className="inline-block" initial={still ? false : { opacity: 0, y: "0.5em", rotate: 8 }} animate={{ opacity: 1, y: 0, rotate: 0 }} transition={{ delay: i++ * 0.022, type: "spring", stiffness: 260, damping: 18 }}>{c}</motion.span>
-          ))}
-        </span>
-      ))}
-    </h1>
-  );
-}
-
-function Podium({ top, onPick }: { top: Row[]; onPick: Pick }) {
-  const box = useRef<HTMLDivElement>(null), still = useReducedMotion();
-  const rx = useSpring(8, { stiffness: 120, damping: 18 }), ry = useSpring(-12, { stiffness: 120, damping: 18 });
-  const tilt = (e: PointerEvent) => {
-    if (still || e.pointerType !== "mouse") return;
-    const b = box.current!.getBoundingClientRect();
-    ry.set(((e.clientX - b.left) / b.width - 0.5) * 30); rx.set((0.5 - (e.clientY - b.top) / b.height) * 20);
-  };
-  const spot = ["left-[8%] top-[4%] w-[80%] z-30", "left-0 top-[52%] w-[50%] z-20", "right-0 top-[58%] w-[45%] z-10"];
-  return (
-    <div ref={box} onPointerMove={tilt} onPointerLeave={() => { rx.set(8); ry.set(-12); }} className="[perspective:1100px]">
-      <motion.ol style={{ rotateX: rx, rotateY: ry, transformStyle: "preserve-3d" }} className="relative mx-auto aspect-[10/9] max-w-xl">
-        {top.map((g, i) => (
-          <motion.li key={g.slug} className={`absolute ${spot[i]}`} style={{ z: [90, 45, 0][i] }} initial={still ? false : { opacity: 0, y: 80 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.5 - i * 0.12, type: "spring", stiffness: 90, damping: 15 }}>
-            <button onClick={() => onPick(g)} aria-label={`Number ${i + 1}: ${g.name}, ${full(g.day1 ?? 0)} plays in the last day. Open details`} className="group block w-full overflow-hidden rounded-2xl border-4 border-night bg-panel text-left shadow-[0_30px_50px_-20px_#05031a]">
-              <Cover g={g} w={i ? 420 : 720} className="aspect-video w-full" />
-              <span className="flex items-center gap-3 px-3 py-2 sm:px-4">
-                <span className={`font-display text-lemon ${i ? "text-2xl" : "text-4xl"}`}>{i + 1}</span>
-                <span className="min-w-0"><span className="block truncate font-bold group-hover:text-lemon">{g.name}</span><span className="block text-sm text-soft">{k(g.day1)} plays</span></span>
-              </span>
-            </button>
-          </motion.li>
-        ))}
-      </motion.ol>
+    <div ref={ref} aria-hidden className="absolute inset-0 overflow-hidden [perspective:1100px]">
+      <motion.div style={{ rotateX, rotateZ, y }} className="absolute -left-[22vw] -top-[8%] w-[150vw]">
+        {[0, 1, 2, 3].map((r) => {
+          const row = games.slice(r * 9, r * 9 + 9);
+          return (
+            <div key={r} style={{ ["--t" as string]: `${70 + r * 14}s` }} className={`marquee flex w-max ${r % 2 ? "back" : ""}`}>
+              {[...row, ...row].map((g, i) => <Cover key={i} g={g} w={480} eager={i < 6} className="mb-3 mr-3 aspect-video w-[46vw] shrink-0 rounded-2xl sm:mb-5 sm:mr-5 sm:w-[36vw] lg:w-[24vw] sm:rounded-3xl" />)}
+            </div>
+          );
+        })}
+      </motion.div>
+      <div className="absolute inset-0 bg-[linear-gradient(180deg,rgb(12_7_36/.8)_0%,rgb(12_7_36/.05)_17%,rgb(12_7_36/.8)_38%,#0c0724_72%)] lg:bg-[linear-gradient(180deg,rgb(12_7_36/.6)_0%,rgb(12_7_36/.05)_20%,rgb(12_7_36/.72)_46%,rgb(12_7_36/.88)_70%,#0c0724_96%)]" />
     </div>
   );
 }
 
-export default function Hero({ ranked, day, onPick }: { ranked: Row[]; day: number; onPick: Pick }) {
-  const [a, b] = ranked, ref = useRef<HTMLElement>(null);
-  const { scrollYProgress } = useScroll({ target: ref, offset: ["start start", "end start"] });
-  const drift = useTransform(scrollYProgress, [0, 1], [0, 90]);
-  const strip = ranked.slice(3, 27);
+function Winner({ g, place, onPick }: { g: Row; place: 1 | 2 | 3; onPick: Pick }) {
+  const first = place === 1;
   return (
-    <header ref={ref} className="overflow-hidden">
-      <div className="wrap grid items-center gap-10 pb-14 pt-28 lg:min-h-[88vh] lg:grid-cols-[1.05fr_1fr]">
-        <div>
-          <Letters text={`${a.name} was played ${full(a.day1!)} times in the last day`} />
-          <p className="mt-6 max-w-lg text-lg text-soft">
-            That is {(a.day1! / b.day1!).toFixed(1)} times as many plays as {b.name}, in second place. PlayTally checks CrazyGames every day and ranks {ranked.length} of its busiest games. These numbers are for {date(day, true)}.
-          </p>
-          <div className="mt-8 flex flex-wrap gap-3">
-            <Magnetic><a href="#board" className="inline-flex items-center gap-2 rounded-full bg-lemon px-6 py-3 font-bold text-deep">See the full ranking<ArrowDown size={18} aria-hidden /></a></Magnetic>
-            <Magnetic><a href="#earnings" className="inline-block rounded-full border-2 border-line px-6 py-3 font-bold hover:border-lemon">Estimate earnings</a></Magnetic>
+    <motion.li initial={{ opacity: 0, y: 90 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true, margin: "-60px" }} transition={{ type: "spring", stiffness: 90, damping: 16, delay: first ? 0.15 : 0 }}
+      className={`relative ${first ? "col-span-2 lg:order-2 lg:col-span-1" : place === 2 ? "lg:order-1 lg:mt-24" : "lg:order-3 lg:mt-36"}`}>
+      <Cover g={g} w={120} className="absolute inset-x-[6%] top-[8%] h-[80%] w-[88%] opacity-60 blur-3xl saturate-150" />
+      <Tilt className="relative h-full">
+        <button onClick={() => onPick(g)} aria-label={`Number ${place}: ${g.name}, ${full(g.day1 ?? 0)} plays in the last day. Open details`} className="group block w-full overflow-hidden rounded-3xl bg-panel text-left">
+          <span className="relative block overflow-hidden">
+            <Cover g={g} w={first ? 960 : 640} className="aspect-[16/10] w-full transition-transform duration-500 group-hover:scale-105" />
+            <span className="absolute inset-x-0 bottom-0 h-2/3 bg-gradient-to-t from-panel to-transparent" />
+            <span className={`num gold absolute -bottom-[0.14em] left-4 ${first ? "text-[8rem] sm:text-[11rem]" : "text-[5rem] sm:text-[8rem]"}`}>{place}</span>
+          </span>
+          <span className="block p-4 sm:p-6">
+            <span className={`num block truncate ${first ? "text-3xl sm:text-4xl" : "text-xl sm:text-3xl"}`}>{g.name}</span>
+            <span className="mt-1 block truncate text-sm text-soft sm:text-base">{g.dev}</span>
+            <span className={`num mt-4 block ${first ? "text-5xl sm:text-6xl" : "text-3xl sm:text-5xl"}`}><Count to={g.day1 ?? 0} show={first ? full : k} /></span>
+            <span className="mt-1 flex flex-wrap items-center gap-x-3 text-sm text-soft sm:text-base">plays <Trend v={g.growth} /></span>
+            <Spark g={g} color="var(--color-lemon)" className={`mt-4 w-full ${first ? "h-20" : "h-12"}`} />
+          </span>
+        </button>
+      </Tilt>
+    </motion.li>
+  );
+}
+
+export default function Hero({ ranked, day, rate, facts, onPick }: { ranked: Row[]; day: number; rate: number; facts: string[][]; onPick: Pick }) {
+  const [a, b] = ranked, line = `${a.name} was played ${full(a.day1!)} times in the last day`;
+  return (
+    <>
+      <header className="relative flex min-h-[100svh] items-end overflow-hidden pb-28 pt-40 lg:pb-16">
+        <Wall games={ranked.slice(0, 36)} />
+        <div className="wrap relative w-full">
+          <h1 aria-label={line} className="max-w-[15ch] text-[clamp(2.5rem,12.7vw,3.1rem)] leading-[0.95] sm:text-[clamp(3.1rem,8.6vw,8.5rem)] sm:leading-[0.95]"><Letters text={line} step={0.022} tone="gold" /></h1>
+          <div className="mt-5 flex flex-col gap-7 lg:flex-row lg:items-end lg:justify-between">
+            <p className="max-w-xl text-lg text-ink/85 sm:text-xl">That is {(a.day1! / b.day1!).toFixed(1)} times as many plays as {b.name}, in second place, and worth about {usd(earns(a.day1!, a.genre, rate))} to its developer by our estimate. Counted up to {date(day, true)}.</p>
+            <div className="flex flex-wrap gap-3">
+              <Magnetic><a href="#board" className="inline-flex min-h-14 items-center gap-2 rounded-full bg-lemon px-7 text-lg font-bold text-deep">See the ranking<ArrowDown size={20} aria-hidden /></a></Magnetic>
+              <Magnetic><a href="#earnings" className="inline-flex min-h-14 items-center rounded-full bg-white/15 px-7 text-lg font-bold backdrop-blur-md hover:bg-white/25">Estimate earnings</a></Magnetic>
+            </div>
           </div>
         </div>
-        <motion.div style={{ y: drift }}><Podium top={ranked.slice(0, 3)} onPick={onPick} /></motion.div>
-      </div>
-      <div className="bg-deep py-5">
-        <div className="marquee flex w-max">
-          {[0, 1].map((copy) => (
-            <ul key={copy} aria-hidden={copy === 1} className="flex">
-              {strip.map((g, i) => (
-                <li key={g.slug} className="pr-4">
-                  <button tabIndex={copy ? -1 : 0} onClick={() => onPick(g)} className="flex w-64 items-center gap-3 rounded-xl p-1.5 text-left hover:bg-panel">
-                    <Cover g={g} w={160} className="aspect-video w-20 shrink-0 rounded-lg" />
-                    <span className="min-w-0"><span className="block truncate font-semibold">{i + 4}. {g.name}</span><span className="block text-sm text-soft">{k(g.day1)} plays</span></span>
-                  </button>
-                </li>
-              ))}
-            </ul>
-          ))}
-        </div>
-      </div>
-    </header>
+      </header>
+      <section aria-label="Top three games" className="wrap pb-10 pt-8 lg:pt-20">
+        <Title>Today’s top three</Title>
+        <ol className="mt-8 grid grid-cols-2 items-start gap-4 sm:gap-6 lg:mt-12 lg:grid-cols-[1fr_1.3fr_1fr] lg:gap-8">{ranked.slice(0, 3).map((g, i) => <Winner key={g.slug} g={g} place={(i + 1) as 1} onPick={onPick} />)}</ol>
+        <dl className="mt-16 grid grid-cols-2 gap-x-6 gap-y-9 lg:mt-24 lg:grid-cols-4">{facts.map(([v, t]) => <div key={t} className="flex flex-col-reverse justify-end border-l-4 border-violet pl-4"><dt className="mt-1 text-soft">{t}</dt><dd className="num text-4xl sm:text-6xl">{v}</dd></div>)}</dl>
+      </section>
+    </>
   );
 }

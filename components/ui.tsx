@@ -1,62 +1,115 @@
 "use client";
-import { motion, useMotionValue, useReducedMotion, useSpring } from "framer-motion";
+import { animate, motion, useInView, useMotionValue, useReducedMotion, useSpring } from "framer-motion";
 import { TrendingDown, TrendingUp } from "lucide-react";
-import { useState, type PointerEvent, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type PointerEvent, type ReactNode } from "react";
 import { pct, type Row } from "@/lib/metrics";
 
 export type Pick = (g: Row) => void;
 
-export function Cover({ g, w = 320, className = "" }: { g: Row; w?: number; className?: string }) {
+export function Cover({ g, w = 320, className = "", eager }: { g: Row; w?: number; className?: string; eager?: boolean }) {
   const [bad, setBad] = useState(!g.img);
-  const src = g.img.includes("imgs.crazygames.com") ? `${g.img}?format=auto&quality=80&metadata=none&width=${w}` : g.img;
+  const src = g.img.includes("imgs.crazygames.com") ? `${g.img}?format=auto&quality=72&metadata=none&width=${w}` : g.img;
   // An image can fail before React starts listening, so the ref below also checks once on mount.
   return bad
-    ? <span aria-hidden className={`grid place-items-center bg-line font-display text-2xl text-lemon ${className}`}>{g.name.slice(0, 2)}</span>
+    ? <span aria-hidden className={`num grid place-items-center overflow-hidden bg-gradient-to-br from-violet to-[#3d1f96] text-2xl text-white/90 ${className}`}>{g.name.slice(0, 2)}</span>
     // eslint-disable-next-line @next/next/no-img-element
-    : <img src={src} alt="" loading="lazy" referrerPolicy="no-referrer" ref={(el) => { if (el?.complete && !el.naturalWidth) setBad(true); }} onError={() => setBad(true)} className={`bg-line object-cover ${className}`} />;
+    : <img src={src} alt="" loading={eager ? "eager" : "lazy"} referrerPolicy="no-referrer" ref={(el) => { if (el?.complete && !el.naturalWidth) setBad(true); }} onError={() => setBad(true)} className={`bg-line object-cover ${className}`} />;
 }
 
-export function Trend({ v }: { v: number | null }) {
+export function Trend({ v, className = "" }: { v: number | null; className?: string }) {
   if (v == null) return <span className="text-soft">–</span>;
   const Icon = v < 0 ? TrendingDown : TrendingUp;
-  return <span className={`inline-flex items-center gap-1 whitespace-nowrap font-semibold ${v < 0 ? "text-coral" : "text-mint"}`}><Icon size={15} aria-hidden />{pct(v)}</span>;
+  return <span className={`inline-flex items-center gap-1 whitespace-nowrap font-semibold ${v < 0 ? "text-coral" : "text-mint"} ${className}`}><Icon size="1.1em" aria-hidden />{pct(v)}</span>;
 }
 
-export function Spark({ g, days = 30 }: { g: Row; days?: number }) {
-  const v = (g.hist?.vals ?? []).slice(-days).flatMap((y, x) => (y == null ? [] : [[x, y]]));
-  if (v.length < 3) return <span className="text-sm text-soft">New</span>;
-  const max = Math.max(...v.map((p) => p[1])) || 1, end = v.at(-1)![0] || 1;
-  const pts = v.map(([x, y]) => `${((x / end) * 96 + 2).toFixed(1)},${(27 - (y / max) * 24).toFixed(1)}`).join(" ");
-  return <svg viewBox="0 0 100 30" className="h-7 w-24" aria-hidden><polyline points={pts} fill="none" stroke="var(--color-sky)" strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" /></svg>;
+/** Plays per day as a small filled line, starting from zero. */
+export function Spark({ g, days = 30, className = "h-9 w-32", color = "var(--color-ink)" }: { g: Row; days?: number; className?: string; color?: string }) {
+  const id = useId(), v = (g.hist?.vals ?? []).slice(-days).flatMap((y, x) => (y == null ? [] : [[x, y]]));
+  if (v.length < 3) return <span className={`grid place-items-center text-sm text-soft ${className}`}>New</span>;
+  const max = Math.max(...v.map((p) => p[1])) || 1, a = v[0][0], end = v.at(-1)![0] - a || 1;
+  const pts = v.map(([x, y]) => `${(((x - a) / end) * 100).toFixed(1)},${(29 - (y / max) * 27).toFixed(1)}`).join(" ");
+  return (
+    <svg viewBox="0 0 100 30" preserveAspectRatio="none" className={className} aria-hidden>
+      <linearGradient id={id} x1="0" y1="0" x2="0" y2="1"><stop stopColor={color} stopOpacity="0.45" /><stop offset="1" stopColor={color} stopOpacity="0" /></linearGradient>
+      <polygon points={`0,30 ${pts} 100,30`} fill={`url(#${id})`} />
+      <polyline points={pts} fill="none" stroke={color} strokeWidth="2" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
+    </svg>
+  );
 }
+
+const mouse = (e: PointerEvent) => e.pointerType === "mouse";
 
 /** Leans gently toward the mouse. */
 export function Magnetic({ children, pull = 0.25 }: { children: ReactNode; pull?: number }) {
   const still = useReducedMotion();
-  const x = useSpring(useMotionValue(0), { stiffness: 220, damping: 16 }), y = useSpring(useMotionValue(0), { stiffness: 220, damping: 16 });
+  const x = useSpring(0, { stiffness: 220, damping: 16 }), y = useSpring(0, { stiffness: 220, damping: 16 });
   const move = (e: PointerEvent<HTMLDivElement>) => {
-    if (still || e.pointerType !== "mouse") return;
+    if (still || !mouse(e)) return;
     const b = e.currentTarget.getBoundingClientRect();
     x.set((e.clientX - b.left - b.width / 2) * pull); y.set((e.clientY - b.top - b.height / 2) * pull);
   };
   return <motion.div style={{ x, y }} onPointerMove={move} onPointerLeave={() => { x.set(0); y.set(0); }} className="inline-block">{children}</motion.div>;
 }
 
-export function Bars({ rows, onPick }: { rows: { key: string; label: string; value: number; show: string; note?: string; g?: Row }[]; onPick?: Pick }) {
+/** Turns in 3D to follow the mouse. */
+export function Tilt({ children, className = "", max = 12 }: { children: ReactNode; className?: string; max?: number }) {
+  const still = useReducedMotion();
+  const rotateX = useSpring(0, { stiffness: 180, damping: 18 }), rotateY = useSpring(0, { stiffness: 180, damping: 18 });
+  const move = (e: PointerEvent<HTMLDivElement>) => {
+    if (still || !mouse(e)) return;
+    const b = e.currentTarget.getBoundingClientRect();
+    rotateY.set(((e.clientX - b.left) / b.width - 0.5) * max * 2); rotateX.set((0.5 - (e.clientY - b.top) / b.height) * max * 2);
+  };
+  return <div className={`[perspective:1000px] ${className}`} onPointerMove={move} onPointerLeave={() => { rotateX.set(0); rotateY.set(0); }}><motion.div style={{ rotateX, rotateY }} className="h-full">{children}</motion.div></div>;
+}
+
+/** Text that arrives letter by letter, the first time it is seen. */
+export function Letters({ text, step = 0.012, tone = "pearl" }: { text: string; step?: number; tone?: string }) {
+  let i = 0;
+  return <>{text.split(" ").map((word, w) => (
+    <span key={w} aria-hidden className="inline-block whitespace-nowrap pr-[0.22em]">
+      {[...word].map((c) => (
+        <motion.span key={i} className={`-my-[0.2em] inline-block py-[0.2em] ${tone}`} initial={{ opacity: 0, y: "0.45em" }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }} transition={{ delay: i++ * step, type: "spring", stiffness: 280, damping: 22 }}>{c}</motion.span>
+      ))}
+    </span>
+  ))}</>;
+}
+
+export function Title({ children, note }: { children: string; note?: string }) {
+  return <div><h2 aria-label={children}><Letters text={children} /></h2>{note && <p className="mt-3 max-w-2xl text-lg text-soft">{note}</p>}</div>;
+}
+
+/** Counts up to its value when it first comes into view, then follows changes. */
+export function Count({ to, show }: { to: number; show: (n: number) => string }) {
+  const ref = useRef<HTMLSpanElement>(null), seen = useInView(ref, { once: true }), v = useMotionValue(to), first = useRef(true), still = useReducedMotion();
+  useEffect(() => {
+    if (!seen || still) { if (ref.current) ref.current.textContent = show(to); return; }
+    if (first.current) { v.set(to * 0.6); first.current = false; }
+    const run = animate(v, to, { duration: 0.9, ease: [0.16, 1, 0.3, 1], onUpdate: (n) => { if (ref.current) ref.current.textContent = show(n); } });
+    return () => run.stop();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [to, seen, still]);
+  return <span ref={ref}>{show(to)}</span>;
+}
+
+export type Bar = { key: string; label: string; value: number; show: string; note?: string; g?: Row };
+
+/** A list where each row is its own bar, measured against the biggest. */
+export function Bars({ rows, onPick, tone = "fill", className = "" }: { rows: Bar[]; onPick?: Pick; tone?: string; className?: string }) {
   const max = Math.max(...rows.map((r) => r.value), 1e-9);
   return (
-    <ul className="grid gap-3">
+    <ul className={`grid grid-cols-[minmax(0,1fr)] gap-1.5 ${className}`}>
       {rows.map((r) => {
-        const name = <span className="truncate font-semibold">{r.label}</span>;
-        return (
-          <li key={r.key} title={`${r.label}: ${r.show}${r.note ? `, ${r.note}` : ""}`}>
-            <div className="mb-1 flex items-baseline justify-between gap-3">
-              {r.g && onPick ? <button onClick={() => onPick(r.g!)} className="flex min-w-0 hover:text-lemon">{name}</button> : name}
-              <span className="shrink-0">{r.show}{r.note && <span className="ml-2 text-sm text-soft">{r.note}</span>}</span>
-            </div>
-            <div className="h-2.5"><motion.div initial={{ width: 0 }} whileInView={{ width: `${(r.value / max) * 100}%` }} viewport={{ once: true }} transition={{ duration: 0.7, ease: "easeOut" }} className="h-full min-w-1 rounded-r bg-sky" /></div>
-          </li>
+        const g = r.g, inside = (
+          <>
+            <span aria-hidden className={`absolute inset-y-0 right-0 ${g ? "left-[4.9rem]" : "left-0"}`}><motion.span initial={{ scaleX: 0 }} whileInView={{ scaleX: 1 }} viewport={{ once: true }} transition={{ duration: 0.8, ease: [0.16, 1, 0.3, 1] }} style={{ width: `${(r.value / max) * 100}%` }} className={`absolute inset-y-0 left-0 origin-left ${tone}`} /></span>
+            {g && <Cover g={g} w={160} className="relative aspect-video w-[4.9rem] shrink-0 self-stretch" />}
+            <span className={`relative min-w-0 flex-1 truncate font-semibold ${g ? "" : "pl-4"}`}>{r.label}</span>
+            <span className="relative shrink-0 text-right leading-tight sm:flex sm:items-baseline sm:gap-2.5"><span className="block text-lg font-bold sm:order-2">{r.show}</span>{r.note && <span className="block text-xs text-ink/75 sm:text-sm">{r.note}</span>}</span>
+          </>
         );
+        const row = "relative flex min-h-11 w-full items-center gap-3 overflow-hidden rounded-xl bg-white/[0.07] pr-3 text-left sm:pr-4";
+        return <li key={r.key}>{g && onPick ? <button onClick={() => onPick(g)} className={`${row} hover:brightness-125`}>{inside}</button> : <div className={row}>{inside}</div>}</li>;
       })}
     </ul>
   );

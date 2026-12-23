@@ -104,7 +104,7 @@ export async function collect(): Promise<Dataset> {
   });
   // Some covers come from other sites. Swap in the CrazyGames one.
   await pool(games.filter((g) => !g.img.startsWith("https://imgs.crazygames.com/")), 6, async (g) => {
-    const m = (await get(g.url, 1)).match(/"cover":"([\w./-]+)"/);
+    const m = (await get(g.url, 3)).match(/"cover":"([\w./-]+)"/);
     if (m) g.img = "https://imgs.crazygames.com/" + m[1];
   });
   const withHist = games.filter((g) => g.hist);
