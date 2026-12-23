@@ -1,5 +1,5 @@
 "use client";
-import { animate, motion, useInView, useMotionValue, useReducedMotion, useSpring } from "framer-motion";
+import { animate, motion, useInView, useMotionValue, useReducedMotion, useScroll, useSpring, useTransform } from "framer-motion";
 import { TrendingDown, TrendingUp } from "lucide-react";
 import { useEffect, useId, useRef, useState, type PointerEvent, type ReactNode } from "react";
 import { pct, type Row } from "@/lib/metrics";
@@ -11,15 +11,15 @@ export function Cover({ g, w = 320, className = "", eager }: { g: Row; w?: numbe
   const src = g.img.includes("imgs.crazygames.com") ? `${g.img}?format=auto&quality=72&metadata=none&width=${w}` : g.img;
   // An image can fail before React starts listening, so the ref below also checks once on mount.
   return bad
-    ? <span aria-hidden className={`num grid place-items-center overflow-hidden bg-gradient-to-br from-violet to-[#3d1f96] text-2xl text-white/90 ${className}`}>{g.name.slice(0, 2)}</span>
+    ? <span aria-hidden className={`num grid place-items-center overflow-hidden bg-lemon text-2xl text-black ${className}`}>{g.name.slice(0, 2)}</span>
     // eslint-disable-next-line @next/next/no-img-element
     : <img src={src} alt="" loading={eager ? "eager" : "lazy"} referrerPolicy="no-referrer" ref={(el) => { if (el?.complete && !el.naturalWidth) setBad(true); }} onError={() => setBad(true)} className={`bg-line object-cover ${className}`} />;
 }
 
-export function Trend({ v, className = "" }: { v: number | null; className?: string }) {
+export function Trend({ v, className = "", plain }: { v: number | null; className?: string; plain?: boolean }) {
   if (v == null) return <span className="text-soft">–</span>;
   const Icon = v < 0 ? TrendingDown : TrendingUp;
-  return <span className={`inline-flex items-center gap-1 whitespace-nowrap font-semibold ${v < 0 ? "text-coral" : "text-mint"} ${className}`}><Icon size="1.1em" aria-hidden />{pct(v)}</span>;
+  return <span className={`inline-flex items-center gap-1 whitespace-nowrap font-semibold ${plain ? "" : v < 0 ? "text-coral" : "text-mint"} ${className}`}><Icon size="1.1em" aria-hidden />{pct(v)}</span>;
 }
 
 /** Plays per day as a small filled line, starting from zero. */
@@ -75,8 +75,8 @@ export function Letters({ text, step = 0.012, tone = "pearl" }: { text: string; 
   ))}</>;
 }
 
-export function Title({ children, note }: { children: string; note?: string }) {
-  return <div><h2 aria-label={children}><Letters text={children} /></h2>{note && <p className="mt-3 max-w-2xl text-lg text-soft">{note}</p>}</div>;
+export function Title({ children, note, tone = "pearl" }: { children: string; note?: string; tone?: string }) {
+  return <div><h2 aria-label={children}><Letters text={children} tone={tone} /></h2>{note && <p className={`mt-3 max-w-2xl text-lg ${tone === "pearl" ? "text-soft" : "font-medium"}`}>{note}</p>}</div>;
 }
 
 /** Counts up to its value when it first comes into view, then follows changes. */
@@ -94,23 +94,30 @@ export function Count({ to, show }: { to: number; show: (n: number) => string })
 
 export type Bar = { key: string; label: string; value: number; show: string; note?: string; g?: Row };
 
-/** A list where each row is its own bar, measured against the biggest. */
-export function Bars({ rows, onPick, tone = "fill", className = "" }: { rows: Bar[]; onPick?: Pick; tone?: string; className?: string }) {
+/** A list where each row is its own bar, measured against the biggest. On colour blocks the bars turn white, through `--bar`. */
+export function Bars({ rows, onPick, className = "" }: { rows: Bar[]; onPick?: Pick; className?: string }) {
   const max = Math.max(...rows.map((r) => r.value), 1e-9);
   return (
     <ul className={`grid grid-cols-[minmax(0,1fr)] gap-1.5 ${className}`}>
       {rows.map((r) => {
         const g = r.g, inside = (
           <>
-            <span aria-hidden className={`absolute inset-y-0 right-0 ${g ? "left-[4.9rem]" : "left-0"}`}><motion.span initial={{ scaleX: 0 }} whileInView={{ scaleX: 1 }} viewport={{ once: true }} transition={{ duration: 0.8, ease: [0.16, 1, 0.3, 1] }} style={{ width: `${(r.value / max) * 100}%` }} className={`absolute inset-y-0 left-0 origin-left ${tone}`} /></span>
+            <span aria-hidden className={`absolute inset-y-0 right-0 ${g ? "left-[4.9rem]" : "left-0"}`}><motion.span initial={{ scaleX: 0 }} whileInView={{ scaleX: 1 }} viewport={{ once: true }} transition={{ duration: 0.8, ease: [0.16, 1, 0.3, 1] }} style={{ width: `${(r.value / max) * 100}%` }} className="absolute inset-y-0 left-0 origin-left bg-[var(--bar,#505050)]" /></span>
             {g && <Cover g={g} w={160} className="relative aspect-video w-[4.9rem] shrink-0 self-stretch" />}
             <span className={`relative min-w-0 flex-1 truncate font-semibold ${g ? "" : "pl-4"}`}>{r.label}</span>
-            <span className="relative shrink-0 text-right leading-tight sm:flex sm:items-baseline sm:gap-2.5"><span className="block text-lg font-bold sm:order-2">{r.show}</span>{r.note && <span className="block text-xs text-ink/75 sm:text-sm">{r.note}</span>}</span>
+            <span className="relative shrink-0 text-right leading-tight sm:flex sm:items-baseline sm:gap-2.5"><span className="block text-lg font-bold sm:order-2">{r.show}</span>{r.note && <span className="block text-xs opacity-75 sm:text-sm">{r.note}</span>}</span>
           </>
         );
-        const row = "relative flex min-h-11 w-full items-center gap-3 overflow-hidden rounded-xl bg-white/[0.07] pr-3 text-left sm:pr-4";
-        return <li key={r.key}>{g && onPick ? <button onClick={() => onPick(g)} className={`${row} hover:brightness-125`}>{inside}</button> : <div className={row}>{inside}</div>}</li>;
+        const row = "relative flex min-h-11 w-full items-center gap-3 overflow-hidden rounded-xl bg-current/10 pr-3 text-left sm:pr-4";
+        return <li key={r.key}>{g && onPick ? <button onClick={() => onPick(g)} className={`${row} transition-transform hover:translate-x-1.5`}>{inside}</button> : <div className={row}>{inside}</div>}</li>;
       })}
     </ul>
   );
+}
+
+/** A full-width colour block that grows to the edges as it scrolls in. */
+export function Block({ id, className, children }: { id: string; className: string; children: ReactNode }) {
+  const ref = useRef<HTMLElement>(null), { scrollYProgress } = useScroll({ target: ref, offset: ["start end", "start 0.35"] });
+  const scale = useTransform(scrollYProgress, [0, 1], [0.9, 1]);
+  return <motion.section id={id} ref={ref} style={{ scale }} className={`origin-top rounded-[2.25rem] text-black [--bar:rgb(255_255_255/.5)] lg:rounded-[4rem] ${className}`}>{children}</motion.section>;
 }

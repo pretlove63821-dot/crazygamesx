@@ -1,8 +1,9 @@
 @import "tailwindcss";
 @theme {
-  --color-night: #0c0724; --color-deep: #070318; --color-panel: #19113f; --color-line: #3a2b7d;
-  --color-ink: #f8f5ff; --color-soft: #b3a8dd; --color-lemon: #ffd93b; --color-coral: #ff7d6b;
-  --color-mint: #4beba9; --color-violet: #8a4dff;
+  --color-night: #000; --color-deep: #000; --color-panel: #181818; --color-line: #363636;
+  --color-ink: #fff; --color-soft: #ababab; --color-mint: #3ee08a; --color-coral: #ff7364;
+  /* One colour per section, always with black text on top. Azure is the exception: it takes white. */
+  --color-lemon: #ffd60a; --color-fire: #ff6a2b; --color-rose: #ff86ab; --color-cash: #25d366; --color-azure: #0062d6;
   --font-display: var(--font-kanit), system-ui; --font-sans: var(--font-figtree), system-ui, sans-serif;
 }
 html { color-scheme: dark; scroll-behavior: smooth; scroll-padding-top: 4.5rem; }
@@ -12,22 +13,21 @@ h1, h2 { text-wrap: balance; }
 h2 { font-size: clamp(2.5rem, 7vw, 5.25rem); }
 h3 { font-weight: 700; line-height: 1.1; }
 button { cursor: pointer; }
-:focus-visible { outline: 3px solid var(--color-lemon); outline-offset: 2px; }
+:focus-visible { outline: 3px solid currentColor; outline-offset: 2px; }
 .wrap { max-width: 84rem; margin-inline: auto; padding-inline: clamp(1rem, 4vw, 3rem); }
 
 /* Vertical gradients, so letters that animate one by one still line up as a single fill. */
-.gold, .pearl { -webkit-background-clip: text; background-clip: text; color: transparent; padding-bottom: 0.12em; }
-.gold { background-image: linear-gradient(180deg, #fff6cf 12%, #ffd93b 48%, #ff8a3c 92%); }
-.pearl { background-image: linear-gradient(180deg, #fff 20%, #b79cff 100%); }
-
-/* Every row is its own bar: the fill shows its share of the leader. */
-.fill { background: linear-gradient(90deg, #3d1f96, #7a35ea); }
-.fill-hot { background: linear-gradient(90deg, #8a2a4d, #e0563f); }
+.gold, .pearl, .money { -webkit-background-clip: text; background-clip: text; color: transparent; padding-bottom: 0.12em; }
+.gold { background-image: linear-gradient(180deg, #fff 22%, #ffd60a 62%, #ff9d1c 100%); }
+.pearl { background-image: linear-gradient(180deg, #fff 30%, #8f8f8f 100%); }
+.money { background-image: linear-gradient(180deg, #fff 20%, #25d366 85%); }
 
 .marquee { animation: slide var(--t, 90s) linear infinite; }
 .marquee.back { animation-direction: reverse; }
+.marquee.up { animation-name: rise; }
 @keyframes slide { to { transform: translateX(-50%); } }
-.flow { background: radial-gradient(circle, var(--color-lemon) 2.5px, transparent 3px) 0 50% / 14px 14px; animation: flow 0.9s linear infinite; }
+@keyframes rise { to { transform: translateY(-50%); } }
+.flow { background: radial-gradient(circle, currentColor 2.5px, transparent 3px) 0 50% / 14px 14px; animation: flow 0.9s linear infinite; }
 .flow.down { animation-name: flow-down; }
 @keyframes flow { to { background-position: 14px 50%; } }
 @keyframes flow-down { from { background-position: 50% 0; } to { background-position: 50% 14px; } }
@@ -38,9 +38,9 @@ button { cursor: pointer; }
 @media (min-width: 1024px) and (min-height: 740px) { .stack > * { position: sticky; top: 5.5rem; height: 40rem; } }
 
 input[type="range"] { appearance: none; height: 2.75rem; background: transparent; }
-input[type="range"]::-webkit-slider-runnable-track { height: 0.75rem; border-radius: 9px; background: linear-gradient(90deg, var(--color-lemon) var(--p), var(--color-line) var(--p)); }
-input[type="range"]::-moz-range-track { height: 0.75rem; border-radius: 9px; background: linear-gradient(90deg, var(--color-lemon) var(--p), var(--color-line) var(--p)); }
-input[type="range"]::-webkit-slider-thumb { appearance: none; width: 2rem; height: 2rem; margin-top: -0.625rem; border-radius: 50%; background: #fff; border: 6px solid var(--color-lemon); cursor: grab; }
-input[type="range"]::-moz-range-thumb { width: 1.25rem; height: 1.25rem; border-radius: 50%; background: #fff; border: 6px solid var(--color-lemon); cursor: grab; }
+input[type="range"]::-webkit-slider-runnable-track { height: 0.75rem; border-radius: 9px; background: linear-gradient(90deg, #000 var(--p), rgb(0 0 0 / .22) var(--p)); }
+input[type="range"]::-moz-range-track { height: 0.75rem; border-radius: 9px; background: linear-gradient(90deg, #000 var(--p), rgb(0 0 0 / .22) var(--p)); }
+input[type="range"]::-webkit-slider-thumb { appearance: none; width: 2rem; height: 2rem; margin-top: -0.625rem; border-radius: 50%; background: #fff; border: 6px solid #000; cursor: grab; }
+input[type="range"]::-moz-range-thumb { width: 1.25rem; height: 1.25rem; border-radius: 50%; background: #fff; border: 6px solid #000; cursor: grab; }
 
 @media (prefers-reduced-motion: reduce) { .marquee, .flow { animation: none; } html { scroll-behavior: auto; } }

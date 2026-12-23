@@ -11,7 +11,7 @@ export const metadata: Metadata = {
   description: "See which CrazyGames games were played most today, which are growing, which keep players coming back, and what they might earn. Updated every day. Independent and unofficial.",
 };
 
-export const viewport: Viewport = { themeColor: "#0c0724", viewportFit: "cover" };
+export const viewport: Viewport = { themeColor: "#000000", viewportFit: "cover" };
 
 export default function Layout({ children }: { children: React.ReactNode }) {
   return <html lang="en" className={`${kanit.variable} ${figtree.variable}`}><body>{children}</body></html>;

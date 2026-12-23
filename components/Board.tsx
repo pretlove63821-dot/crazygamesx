@@ -38,7 +38,7 @@ export default function Board({ rows, rate, onPick }: { rows: Row[]; rate: numbe
       <Title>The full ranking</Title>
       <div role="group" aria-label="Rank by" className="scroll-x -mx-4 mt-7 flex gap-1.5 px-4 sm:mx-0 sm:flex-wrap sm:px-0">
         {TABS.map(([id, label]) => (
-          <button key={id} aria-pressed={key === id} onClick={() => { setKey(id); setShow(STEP); }} className={`relative min-h-12 shrink-0 rounded-full px-5 font-bold ${key === id ? "text-deep" : "bg-panel hover:bg-line"}`}>
+          <button key={id} aria-pressed={key === id} onClick={() => { setKey(id); setShow(STEP); }} className={`relative min-h-12 shrink-0 rounded-full px-5 font-bold ${key === id ? "text-black" : "bg-panel hover:bg-line"}`}>
             {key === id && <motion.span layoutId="tab" className="absolute inset-0 rounded-full bg-lemon" transition={{ type: "spring", stiffness: 400, damping: 34 }} />}<span className="relative">{label}</span>
           </button>
         ))}
@@ -54,11 +54,11 @@ export default function Board({ rows, rate, onPick }: { rows: Row[]; rate: numbe
       <ol className="mt-5 grid gap-1.5 lg:mt-0 lg:gap-2">
         {list.slice(0, show).map(({ r, v, place }) => (
           <motion.li key={r.slug} layout="position" transition={{ type: "spring", stiffness: 320, damping: 34 }}>
-            <button onClick={() => onPick(r)} className="group relative flex w-full items-center gap-3 overflow-hidden rounded-2xl bg-panel pr-3.5 text-left [--c:min(34%,10rem)] sm:gap-5 lg:pr-6 lg:[--c:11rem]">
-              <span aria-hidden className="absolute inset-y-0 left-[var(--c)] right-0"><span style={{ width: `${Math.max(0, (v / max) * 100)}%` }} className="fill absolute inset-y-0 left-0 opacity-75 transition-[width,opacity] duration-700 group-hover:opacity-100" /></span>
+            <button onClick={() => onPick(r)} className="group relative flex w-full items-center gap-3 overflow-hidden rounded-2xl bg-panel pr-3.5 text-left transition-colors hover:bg-[#222] [--c:min(34%,10rem)] sm:gap-5 lg:pr-6 lg:[--c:11rem]">
+              <span aria-hidden className="absolute inset-y-0 left-[var(--c)] right-0"><span style={{ width: `${Math.max(0, (v / max) * 100)}%` }} className="absolute inset-y-0 left-0 border-b-4 border-lemon bg-[linear-gradient(90deg,#262626,#4a4a4a)] transition-[width] duration-700" /></span>
               <span className="relative w-[var(--c)] shrink-0 self-stretch overflow-hidden">
                 <Cover g={r} w={360} className="aspect-video h-full w-full transition-transform duration-500 group-hover:scale-110" />
-                <span className={`num absolute bottom-0 left-0 rounded-tr-xl px-2.5 py-1 text-lg sm:text-2xl ${place < 4 ? "bg-lemon text-deep" : "bg-deep text-ink"}`}><span className="sr-only">Number </span>{place}</span>
+                <span className={`num absolute bottom-0 left-0 rounded-tr-xl px-2.5 py-1 text-lg sm:text-2xl ${place < 4 ? "bg-lemon text-black" : "bg-black text-white"}`}><span className="sr-only">Number </span>{place}</span>
               </span>
               <span className="relative min-w-0 flex-1 py-2.5">
                 <span className="line-clamp-2 font-bold leading-tight sm:text-xl">{r.name}</span>
