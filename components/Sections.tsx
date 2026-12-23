@@ -120,7 +120,7 @@ export function Earnings({ rows, rate, setRate, onPick }: { rows: Row[]; rate: n
         ))}
         <li className="relative overflow-hidden rounded-3xl p-5 text-white lg:flex-[1.5] lg:p-6">
           <Cover key={g.slug} g={g} w={640} className="absolute inset-0 h-full w-full" /><span className="absolute inset-0 bg-[linear-gradient(100deg,rgb(0_0_0/.92)_35%,rgb(0_0_0/.5))]" />
-          <div className="relative"><span className="flex items-center gap-2 font-semibold"><Wallet size={20} className="text-cash" aria-hidden />{g.name}’s developer gets about</span><span className="num money mt-1 block text-6xl lg:text-7xl"><Count to={dev * 30} show={usd} /></span><span className="block opacity-90">a month. That is {usd(dev)} a day, or {usd(dev * 365)} a year.</span><button onClick={() => onPick(g)} className="mt-4 min-h-12 rounded-full bg-cash px-5 font-bold text-black hover:bg-white">See everything about this game</button></div>
+          <div className="relative"><span className="flex items-center gap-2 font-semibold"><Wallet size={20} className="text-cash" aria-hidden />{g.name}’s developer gets about</span><span className="num money mt-1 block text-6xl lg:text-7xl"><Count to={dev * 30} show={usd} /></span><span className="block opacity-90">a month. That is {usd(dev)} a day, or {usd(dev * 365)} a year. All time: about {usd(earns(g.plays, g.genre, rate))}.</span><button onClick={() => onPick(g)} className="mt-4 min-h-12 rounded-full bg-cash px-5 font-bold text-black hover:bg-white">See everything about this game</button></div>
         </li>
       </ol>
       <h3 className="mb-6 mt-20 text-3xl sm:text-4xl">Highest estimated earners, per month</h3>

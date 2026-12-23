@@ -101,11 +101,12 @@ export default function Detail({ g, rows, day, live, rate, setRate, onPick, onCl
             {p.perDay > 0 ? <>
               <dl className="mt-4 grid gap-2 sm:grid-cols-3">{([["A day", 1], ["A month", 30], ["A year", 365]] as const).map(([t, n]) => (
                 <div key={t} className="flex items-center justify-between gap-3 rounded-2xl bg-black px-4 py-3 text-white sm:block sm:p-4"><dt className="font-semibold">{t}</dt><dd className="text-right sm:text-left"><span className="num money block text-5xl sm:mt-1 sm:text-[2.6rem]"><Count to={earn(p.perDay) * n} show={small} /></span><span className="block text-sm text-soft">{small(earn(p.perDay, RATE.low) * n)} to {small(earn(p.perDay, RATE.high) * n)}</span></dd></div>
-              ))}</dl>
+              ))}
+                {g.plays > 0 && <div className="flex items-center justify-between gap-3 rounded-2xl bg-black px-4 py-3 text-white sm:col-span-3 sm:p-4"><dt className="font-semibold">All time<span className="block text-sm font-normal text-soft">{k(g.plays)} plays{g.released && ` since ${g.released.slice(0, 4)}`}</span></dt><dd className="text-right"><span className="num money block text-5xl sm:text-6xl"><Count to={earn(g.plays)} show={small} /></span><span className="block text-sm text-soft">{small(earn(g.plays, RATE.low))} to {small(earn(g.plays, RATE.high))}</span></dd></div>}
+              </dl>
               <div className="grid gap-3 px-2 pb-2 pt-4 sm:px-1 sm:pb-0">
-                {g.plays > 0 && <p className="text-lg font-semibold">About {small(earn(g.plays))} from all {k(g.plays)} plays so far.</p>}
                 <RateSlider rate={rate} setRate={setRate} />
-                <p className="font-medium">{how} {times !== 1 && `${g.genre} games show ${times > 1 ? "more" : "fewer"} ads than most, so we count ${+times.toFixed(1)} times the rate above. `}These are estimates, not real figures, and a year means the game keeps this pace. CrazyGames keeps earnings private.{extra?.shop ? " This game also sells things inside, which is not counted here, so it may earn more." : extra ? "" : " Anything sold inside the game is not counted."}</p>
+                <p className="font-medium">{how} {times !== 1 && `${g.genre} games show ${times > 1 ? "more" : "fewer"} ads than most, so we count ${+times.toFixed(1)} times the rate above. `}These are estimates, not real figures, a year means the game keeps this pace, and all time counts every play so far at the same rate. CrazyGames keeps earnings private.{extra?.shop ? " This game also sells things inside, which is not counted here, so it may earn more." : extra ? "" : " Anything sold inside the game is not counted."}</p>
               </div>
             </> : <p className="px-2 pb-2 pt-3 font-medium sm:px-1">CrazyGames does not show how often this game was played yet, so there is nothing to estimate from.</p>}
           </section>
